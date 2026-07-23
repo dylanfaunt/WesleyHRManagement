@@ -11,11 +11,33 @@ import {
   sessionCookieOptions,
   signSessionToken,
   verifySessionToken,
+  type SessionPayload,
 } from "@/lib/auth/session";
 
 export const config = {
-  matcher: ["/kiosk/:path*", "/api/kiosk/:path*", "/dashboard/:path*"],
+  matcher: [
+    "/kiosk/:path*",
+    "/api/kiosk/:path*",
+    "/dashboard/:path*",
+    "/requests/:path*",
+    "/admin/:path*",
+  ],
 };
+
+function redirectTo(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+  return NextResponse.redirect(url);
+}
+
+/** Sliding expiry: re-issue a fresh-expiry cookie on every authenticated page visit. */
+async function withRefreshedSession(session: SessionPayload) {
+  const response = NextResponse.next();
+  const refreshed = await signSessionToken({ sub: session.sub, role: session.role });
+  response.cookies.set(SESSION_COOKIE_NAME, refreshed, sessionCookieOptions);
+  return response;
+}
 
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
@@ -49,20 +71,23 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/dashboard")) {
+  if (pathname.startsWith("/dashboard") || pathname.startsWith("/requests")) {
     const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value);
     if (!session) {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/login";
-      loginUrl.search = "";
-      return NextResponse.redirect(loginUrl);
+      return redirectTo(request, "/login");
     }
+    return withRefreshedSession(session);
+  }
 
-    // Sliding expiry: re-issue a fresh-expiry cookie on every authenticated page visit.
-    const response = NextResponse.next();
-    const refreshed = await signSessionToken({ sub: session.sub, role: session.role });
-    response.cookies.set(SESSION_COOKIE_NAME, refreshed, sessionCookieOptions);
-    return response;
+  if (pathname.startsWith("/admin")) {
+    const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+    if (!session) {
+      return redirectTo(request, "/login");
+    }
+    if (session.role !== "admin") {
+      return redirectTo(request, "/dashboard");
+    }
+    return withRefreshedSession(session);
   }
 
   return NextResponse.next();

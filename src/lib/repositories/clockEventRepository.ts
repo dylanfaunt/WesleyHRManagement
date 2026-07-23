@@ -40,6 +40,17 @@ export async function insert(input: {
   return data;
 }
 
+export async function findById(eventId: string): Promise<ClockEventRow | null> {
+  const { data, error } = await getSupabaseClient()
+    .from("clock_events")
+    .select("*")
+    .eq("id", eventId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
 export async function listForEmployeeInRange(
   employeeId: string,
   fromIso: string,

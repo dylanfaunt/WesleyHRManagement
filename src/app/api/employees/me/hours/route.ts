@@ -49,6 +49,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     employee: {
       full_name: employee.full_name,
+      role: employee.role,
       pto_balance_days: employee.pto_balance_days,
       personal_balance_days: employee.personal_balance_days,
       sick_balance_days: employee.sick_balance_days,

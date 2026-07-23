@@ -1,6 +1,16 @@
 import "server-only";
 import { getSupabaseClient } from "@/lib/supabase";
-import type { EmployeeListItem, EmployeeRole, EmployeeRow } from "@/lib/types";
+import type { EmployeeListItem, EmployeeRole, EmployeeRow, TimeOffType } from "@/lib/types";
+
+const BALANCE_COLUMN_BY_TYPE: Record<TimeOffType, keyof EmployeeRow> = {
+  pto: "pto_balance_days",
+  personal: "personal_balance_days",
+  sick: "sick_balance_days",
+};
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
 
 export async function findActiveForDropdown(): Promise<EmployeeListItem[]> {
   const { data, error } = await getSupabaseClient()
@@ -140,6 +150,51 @@ export async function findAll(): Promise<EmployeeRow[]> {
 
   if (error) throw error;
   return data ?? [];
+}
+
+export async function findByIds(ids: string[]): Promise<EmployeeRow[]> {
+  if (ids.length === 0) return [];
+
+  const { data, error } = await getSupabaseClient()
+    .from("employees")
+    .select("*")
+    .in("id", ids);
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Admin-facing list — omits pin_hash, which must never leave the server. */
+export async function findAllForAdmin(): Promise<Omit<EmployeeRow, "pin_hash">[]> {
+  const { data, error } = await getSupabaseClient()
+    .from("employees")
+    .select(
+      "id, full_name, role, active, pto_balance_days, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, created_at, updated_at"
+    )
+    .order("full_name", { ascending: true });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Read-then-write balance decrement. Approvals are low-frequency/admin-driven, so this is fine without a DB-level transaction. */
+export async function decrementBalance(
+  employeeId: string,
+  type: TimeOffType,
+  days: number
+): Promise<void> {
+  const employee = await findById(employeeId);
+  if (!employee) throw new Error("Employee not found");
+
+  const column = BALANCE_COLUMN_BY_TYPE[type];
+  const current = employee[column] as number;
+
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ [column]: round2(current - days) })
+    .eq("id", employeeId);
+
+  if (error) throw error;
 }
 
 export async function findAdmins(): Promise<EmployeeRow[]> {

@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { BalanceCards } from "@/components/staff/BalanceCards";
 import { HoursTable } from "@/components/staff/HoursTable";
 import type { DaySummary } from "@/lib/hours/calculate";
+import type { EmployeeRole } from "@/lib/types";
 
 interface DashboardData {
   employee: {
     full_name: string;
+    role: EmployeeRole;
     pto_balance_days: number;
     personal_balance_days: number;
     sick_balance_days: number;
@@ -90,6 +93,23 @@ export default function DashboardPage() {
         totalHours={data.hours.totalHours}
         openSince={data.hours.openSession?.since ?? null}
       />
+
+      <div className="flex flex-col gap-2">
+        <Link
+          href="/requests"
+          className="rounded-lg border border-brand-muted px-4 py-3 text-center font-medium text-brand-dark"
+        >
+          Time off requests
+        </Link>
+        {data.employee.role === "admin" && (
+          <Link
+            href="/admin/requests"
+            className="rounded-lg border border-brand-muted px-4 py-3 text-center font-medium text-brand-dark"
+          >
+            Admin
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
