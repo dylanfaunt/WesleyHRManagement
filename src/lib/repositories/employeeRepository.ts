@@ -284,6 +284,28 @@ export async function resetAllLateCounts(): Promise<void> {
   if (error) throw error;
 }
 
+// Matches the starting balances new employees get (see migration 0004_remove_pto.sql).
+const DEFAULT_PERSONAL_BALANCE_DAYS = 4;
+const DEFAULT_SICK_BALANCE_DAYS = 6;
+
+export async function resetAllPersonalBalances(): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ personal_balance_days: DEFAULT_PERSONAL_BALANCE_DAYS })
+    .not("id", "is", null);
+
+  if (error) throw error;
+}
+
+export async function resetAllSickBalances(): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ sick_balance_days: DEFAULT_SICK_BALANCE_DAYS })
+    .not("id", "is", null);
+
+  if (error) throw error;
+}
+
 export async function findAdmins(): Promise<EmployeeRow[]> {
   const { data, error } = await getSupabaseClient()
     .from("employees")

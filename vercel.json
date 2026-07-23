@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/still-clocked-in",
       "schedule": "*/30 * * * *"
+    },
+    {
+      "path": "/api/cron/no-show-check",
+      "schedule": "*/30 * * * *"
     }
   ]
 }

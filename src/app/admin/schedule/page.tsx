@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { WeeklyScheduleEditor } from "@/components/admin/WeeklyScheduleEditor";
 import { CalendarExceptionsList } from "@/components/admin/CalendarExceptionsList";
+import { SemesterResetPanel } from "@/components/admin/SemesterResetPanel";
 import type { CalendarExceptionRow, WorkScheduleDayRow } from "@/lib/types";
 
 export default function AdminSchedulePage() {
   const [days, setDays] = useState<WorkScheduleDayRow[] | null>(null);
   const [exceptions, setExceptions] = useState<CalendarExceptionRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [resetting, setResetting] = useState(false);
 
   function loadSchedule() {
     fetch("/api/schedule")
@@ -64,16 +64,16 @@ export default function AdminSchedulePage() {
     loadExceptions();
   }
 
-  async function handleResetLateCounts() {
-    const confirmed = window.confirm(
-      "Reset every employee's late-arrival count to 0 for the new semester? This can't be undone."
-    );
-    if (!confirmed) return;
-
-    setResetting(true);
-    await fetch("/api/employees/reset-late-counts", { method: "POST" });
-    setResetting(false);
-    window.alert("Late-arrival counts have been reset.");
+  async function handleReset(selection: {
+    lateCounts: boolean;
+    personalDays: boolean;
+    sickDays: boolean;
+  }) {
+    await fetch("/api/employees/reset-semester", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(selection),
+    });
   }
 
   return (
@@ -102,20 +102,7 @@ export default function AdminSchedulePage() {
         <p className="text-brand-dark">Loading holidays…</p>
       )}
 
-      <div className="flex flex-col gap-2 rounded-lg border border-brand-muted px-4 py-3">
-        <p className="font-medium text-brand-dark">New semester</p>
-        <p className="text-sm text-brand">
-          Resets every employee&apos;s late-arrival count back to 0 and re-arms the admin
-          alert.
-        </p>
-        <button
-          disabled={resetting}
-          onClick={handleResetLateCounts}
-          className="rounded-lg border border-red-600 px-3 py-2 text-sm font-medium text-red-600 disabled:opacity-50"
-        >
-          Reset late-arrival counts
-        </button>
-      </div>
+      <SemesterResetPanel onReset={handleReset} />
     </div>
   );
 }

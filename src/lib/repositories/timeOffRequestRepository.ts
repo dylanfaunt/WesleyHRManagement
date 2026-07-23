@@ -73,6 +73,23 @@ export async function findById(id: string): Promise<TimeOffRequestRow | null> {
   return data;
 }
 
+export async function hasApprovedRequestCoveringDate(
+  employeeId: string,
+  date: string
+): Promise<boolean> {
+  const { data, error } = await getSupabaseClient()
+    .from("time_off_requests")
+    .select("id")
+    .eq("employee_id", employeeId)
+    .eq("status", "approved")
+    .lte("start_date", date)
+    .gte("end_date", date)
+    .limit(1);
+
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
 export class RequestNotFoundError extends Error {}
 export class RequestAlreadyDecidedError extends Error {}
 

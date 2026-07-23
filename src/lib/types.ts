@@ -63,6 +63,15 @@ export interface CalendarExceptionRow {
   created_at: string;
 }
 
+export interface NoShowFlagRow {
+  id: string;
+  employee_id: string;
+  date: string;
+  dismissed_at: string | null;
+  dismissed_by: string | null;
+  created_at: string;
+}
+
 export interface PushSubscriptionRow {
   id: string;
   employee_id: string;
