@@ -103,7 +103,7 @@ export default function DashboardPage() {
         </Link>
         {data.employee.role === "admin" && (
           <Link
-            href="/admin/requests"
+            href="/admin"
             className="rounded-lg border border-brand-muted px-4 py-3 text-center font-medium text-brand-dark"
           >
             Admin

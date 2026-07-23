@@ -5,6 +5,7 @@ import { verifyPin } from "@/lib/auth/pin";
 import { isLockedOut, registerFailedAttempt, clearFailedAttempts } from "@/lib/auth/rateLimit";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import * as clockEventRepository from "@/lib/repositories/clockEventRepository";
+import { checkAndRecordLateArrival } from "@/lib/attendance/lateTracking";
 
 const bodySchema = z.object({
   employee_id: z.string().uuid(),
@@ -63,6 +64,12 @@ export async function POST(request: NextRequest) {
 
   if (nextType === "clock_in") {
     await employeeRepository.clearReminderFlag(employee.id);
+
+    const { shouldAlertAdmins } = await checkAndRecordLateArrival(employee.id, event.occurred_at);
+    if (shouldAlertAdmins) {
+      // TODO(milestone 5): notify admins via web push that this employee has
+      // hit the late-arrival threshold for the semester.
+    }
   }
 
   return NextResponse.json({

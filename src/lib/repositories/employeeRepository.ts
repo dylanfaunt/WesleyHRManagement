@@ -169,12 +169,27 @@ export async function findAllForAdmin(): Promise<Omit<EmployeeRow, "pin_hash">[]
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, pto_balance_days, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, created_at, updated_at"
+      "id, full_name, role, active, pto_balance_days, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
     )
     .order("full_name", { ascending: true });
 
   if (error) throw error;
   return data ?? [];
+}
+
+export async function findByIdForAdmin(
+  id: string
+): Promise<Omit<EmployeeRow, "pin_hash"> | null> {
+  const { data, error } = await getSupabaseClient()
+    .from("employees")
+    .select(
+      "id, full_name, role, active, pto_balance_days, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
 }
 
 /** Read-then-write balance decrement. Approvals are low-frequency/admin-driven, so this is fine without a DB-level transaction. */
@@ -193,6 +208,49 @@ export async function decrementBalance(
     .from("employees")
     .update({ [column]: round2(current - days) })
     .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
+const LATE_ALERT_THRESHOLD = 3;
+
+/** Increments an employee's late-arrival count. Returns shouldAlert=true only the first time the count crosses the threshold since the last reset. */
+export async function incrementLateCount(
+  employeeId: string
+): Promise<{ count: number; shouldAlert: boolean }> {
+  const employee = await findById(employeeId);
+  if (!employee) throw new Error("Employee not found");
+
+  const count = employee.late_clock_in_count + 1;
+  const shouldAlert = count >= LATE_ALERT_THRESHOLD && !employee.late_alert_sent;
+
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({
+      late_clock_in_count: count,
+      ...(shouldAlert ? { late_alert_sent: true } : {}),
+    })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+  return { count, shouldAlert };
+}
+
+export async function setLateCount(employeeId: string, count: number): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ late_clock_in_count: count })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
+/** Semester reset — clears every employee's late count and re-arms the alert. */
+export async function resetAllLateCounts(): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ late_clock_in_count: 0, late_alert_sent: false })
+    .not("id", "is", null);
 
   if (error) throw error;
 }

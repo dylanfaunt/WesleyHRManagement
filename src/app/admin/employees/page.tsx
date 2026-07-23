@@ -37,8 +37,16 @@ export default function AdminEmployeesPage() {
         ← Admin
       </Link>
 
-      <h1 className="text-2xl font-bold text-brand-dark">Employees</h1>
-      <p className="text-sm text-brand">Select an employee to view or correct their clock history.</p>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-brand-dark">Employees</h1>
+        <Link
+          href="/admin/employees/new"
+          className="rounded-lg bg-brand-dark px-3 py-2 text-sm font-medium text-white"
+        >
+          Add employee
+        </Link>
+      </div>
+      <p className="text-sm text-brand">Select an employee to edit their info or clock history.</p>
 
       {error && <p className="text-red-600">{error}</p>}
       {!error && !employees && <p className="text-brand-dark">Loading…</p>}

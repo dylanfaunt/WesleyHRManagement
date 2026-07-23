@@ -15,6 +15,8 @@ export interface EmployeeRow {
   failed_pin_attempts: number;
   pin_locked_until: string | null;
   last_reminder_sent_at: string | null;
+  late_clock_in_count: number;
+  late_alert_sent: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -45,6 +47,20 @@ export interface TimeOffRequestRow {
   status: RequestStatus;
   decided_by: string | null;
   decided_at: string | null;
+  created_at: string;
+}
+
+export interface WorkScheduleDayRow {
+  day_of_week: number; // Luxon weekday: 1=Monday ... 7=Sunday
+  is_work_day: boolean;
+  late_threshold_time: string | null; // "HH:mm:ss"
+}
+
+export interface CalendarExceptionRow {
+  id: string;
+  label: string;
+  start_date: string;
+  end_date: string;
   created_at: string;
 }
 

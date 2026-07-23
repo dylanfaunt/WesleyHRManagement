@@ -51,6 +51,23 @@ export async function findById(eventId: string): Promise<ClockEventRow | null> {
   return data;
 }
 
+export async function existsForEmployeeInRange(
+  employeeId: string,
+  fromIso: string,
+  toIsoExclusive: string
+): Promise<boolean> {
+  const { data, error } = await getSupabaseClient()
+    .from("clock_events")
+    .select("id")
+    .eq("employee_id", employeeId)
+    .gte("occurred_at", fromIso)
+    .lt("occurred_at", toIsoExclusive)
+    .limit(1);
+
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
 export async function listForEmployeeInRange(
   employeeId: string,
   fromIso: string,

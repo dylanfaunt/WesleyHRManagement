@@ -17,10 +17,22 @@ export default function AdminHomePage() {
           Pending requests
         </Link>
         <Link
+          href="/admin/hours"
+          className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
+        >
+          All hours
+        </Link>
+        <Link
           href="/admin/employees"
           className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
         >
-          Employee clock correction
+          Manage employees
+        </Link>
+        <Link
+          href="/admin/schedule"
+          className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
+        >
+          Schedule &amp; holidays
         </Link>
       </div>
     </div>

@@ -3,8 +3,11 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
-import type { ClockEventRow, ClockEventType } from "@/lib/types";
+import { EmployeeInfoForm, type EmployeeInfoUpdate } from "@/components/admin/EmployeeInfoForm";
+import type { ClockEventRow, ClockEventType, EmployeeRow } from "@/lib/types";
 import { CHURCH_TIMEZONE, type HoursResult } from "@/lib/hours/calculate";
+
+type AdminEmployee = Omit<EmployeeRow, "pin_hash">;
 
 interface ClockEventsData {
   employee: { id: string; full_name: string };
@@ -31,6 +34,7 @@ export default function AdminEmployeeClockEventsPage({
 }) {
   const { id } = use(params);
 
+  const [employee, setEmployee] = useState<AdminEmployee | null>(null);
   const [data, setData] = useState<ClockEventsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -38,6 +42,16 @@ export default function AdminEmployeeClockEventsPage({
   const [newType, setNewType] = useState<ClockEventType>("clock_out");
   const [newValue, setNewValue] = useState("");
   const [busy, setBusy] = useState(false);
+
+  function loadEmployee() {
+    fetch(`/api/employees/${id}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load employee");
+        return res.json();
+      })
+      .then((json) => setEmployee(json.employee))
+      .catch(() => setError("Couldn't load employee. Reload to try again."));
+  }
 
   function load() {
     fetch(`/api/employees/${id}/clock-events`)
@@ -50,9 +64,28 @@ export default function AdminEmployeeClockEventsPage({
   }
 
   useEffect(() => {
+    loadEmployee();
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function handleSaveInfo(updates: EmployeeInfoUpdate) {
+    await fetch(`/api/employees/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    loadEmployee();
+  }
+
+  async function handleResetPin() {
+    await fetch(`/api/employees/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resetPin: true }),
+    });
+    loadEmployee();
+  }
 
   async function addEvent(eventType: ClockEventType, datetimeLocal: string) {
     if (!datetimeLocal) return;
@@ -94,7 +127,7 @@ export default function AdminEmployeeClockEventsPage({
     );
   }
 
-  if (!data) {
+  if (!data || !employee) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <p className="text-lg text-brand-dark">Loading…</p>
@@ -110,7 +143,9 @@ export default function AdminEmployeeClockEventsPage({
         ← Employees
       </Link>
 
-      <h1 className="text-2xl font-bold text-brand-dark">{data.employee.full_name}</h1>
+      <h1 className="text-2xl font-bold text-brand-dark">{employee.full_name}</h1>
+
+      <EmployeeInfoForm employee={employee} onSave={handleSaveInfo} onResetPin={handleResetPin} />
 
       {data.hours.openSession && (
         <div className="flex flex-col gap-2 rounded-lg bg-brand-muted px-4 py-3">
