@@ -1,8 +1,10 @@
-export default function Home() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-      <h1 className="text-2xl font-bold text-brand-dark">Wesley Time Clock</h1>
-      <p className="text-brand">Staff login is coming soon.</p>
-    </div>
-  );
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
+
+export default async function Home() {
+  const cookieStore = await cookies();
+  const session = await verifySessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+
+  redirect(session ? "/dashboard" : "/login");
 }

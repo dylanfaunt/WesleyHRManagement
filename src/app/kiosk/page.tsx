@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EmployeePicker } from "@/components/kiosk/EmployeePicker";
-import { PinPad } from "@/components/kiosk/PinPad";
+import { EmployeePicker } from "@/components/shared/EmployeePicker";
+import { PinPad } from "@/components/shared/PinPad";
 import { ClockStatusCard } from "@/components/kiosk/ClockStatusCard";
 import type { EmployeeListItem } from "@/lib/types";
 
