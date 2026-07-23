@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #1c2528;
+
+  /* Brand palette, pulled from ugawesley.org's theme */
+  --color-slate-dark: #34495e;
+  --color-slate: #4c5758;
+  --color-slate-muted: #7f8c8d;
+  --color-cloud: #ecf0f1;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand-dark: var(--color-slate-dark);
+  --color-brand: var(--color-slate-muted);
+  --color-brand-muted: var(--color-cloud);
+  --font-sans: var(--font-lato), "Open Sans", Arial, "Helvetica Neue", Helvetica, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1417;
+    --foreground: #ecf0f1;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
