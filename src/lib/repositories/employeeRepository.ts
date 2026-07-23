@@ -53,6 +53,21 @@ export async function create(input: {
   return data;
 }
 
+export async function createMany(
+  fullNames: string[],
+  role: EmployeeRole
+): Promise<EmployeeRow[]> {
+  if (fullNames.length === 0) return [];
+
+  const { data, error } = await getSupabaseClient()
+    .from("employees")
+    .insert(fullNames.map((full_name) => ({ full_name, role })))
+    .select("*");
+
+  if (error) throw error;
+  return data ?? [];
+}
+
 /** Sets pin_hash only if it is currently null (first-time setup). Returns false if the employee already has a PIN. */
 export async function setInitialPinHash(
   employeeId: string,
@@ -173,15 +188,22 @@ export async function findByIds(ids: string[]): Promise<EmployeeRow[]> {
   return data ?? [];
 }
 
-/** Admin-facing list — omits pin_hash, which must never leave the server. */
-export async function findAllForAdmin(): Promise<Omit<EmployeeRow, "pin_hash">[]> {
-  const { data, error } = await getSupabaseClient()
+/** Admin-facing list — omits pin_hash, which must never leave the server. Excludes deactivated employees unless includeInactive is set. */
+export async function findAllForAdmin(
+  options: { includeInactive?: boolean } = {}
+): Promise<Omit<EmployeeRow, "pin_hash">[]> {
+  let query = getSupabaseClient()
     .from("employees")
     .select(
       "id, full_name, role, active, pto_balance_days, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
     )
     .order("full_name", { ascending: true });
 
+  if (!options.includeInactive) {
+    query = query.eq("active", true);
+  }
+
+  const { data, error } = await query;
   if (error) throw error;
   return data ?? [];
 }

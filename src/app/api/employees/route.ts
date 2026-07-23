@@ -3,11 +3,12 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guard";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await requireAdmin();
   if (!session.ok) return session.response;
 
-  const employees = await employeeRepository.findAllForAdmin();
+  const includeInactive = request.nextUrl.searchParams.get("includeInactive") === "true";
+  const employees = await employeeRepository.findAllForAdmin({ includeInactive });
   return NextResponse.json({ employees });
 }
 

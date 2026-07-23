@@ -10,11 +10,12 @@ type AdminEmployee = Omit<EmployeeRow, "pin_hash">;
 export default function AdminEmployeesPage() {
   const [employees, setEmployees] = useState<AdminEmployee[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   useEffect(() => {
     let ignore = false;
 
-    fetch("/api/employees")
+    fetch(`/api/employees?includeInactive=${showInactive}`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load employees");
         return res.json();
@@ -29,7 +30,7 @@ export default function AdminEmployeesPage() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [showInactive]);
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 py-8">
@@ -47,6 +48,15 @@ export default function AdminEmployeesPage() {
         </Link>
       </div>
       <p className="text-sm text-brand">Select an employee to edit their info or clock history.</p>
+
+      <label className="flex items-center gap-2 text-sm text-brand-dark">
+        <input
+          type="checkbox"
+          checked={showInactive}
+          onChange={(e) => setShowInactive(e.target.checked)}
+        />
+        Show deactivated employees
+      </label>
 
       {error && <p className="text-red-600">{error}</p>}
       {!error && !employees && <p className="text-brand-dark">Loading…</p>}
