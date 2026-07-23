@@ -6,7 +6,6 @@ import type { TimeOffRequestRow } from "@/lib/types";
 export type AdminTimeOffRequest = TimeOffRequestRow & { employee_name: string };
 
 const TYPE_LABEL: Record<TimeOffRequestRow["type"], string> = {
-  pto: "PTO",
   personal: "Personal",
   sick: "Sick",
 };

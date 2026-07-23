@@ -1,6 +1,6 @@
 export type EmployeeRole = "employee" | "admin";
 export type ClockEventType = "clock_in" | "clock_out";
-export type TimeOffType = "pto" | "personal" | "sick";
+export type TimeOffType = "personal" | "sick";
 export type RequestStatus = "pending" | "approved" | "denied";
 
 export interface EmployeeRow {
@@ -9,7 +9,6 @@ export interface EmployeeRow {
   pin_hash: string | null;
   role: EmployeeRole;
   active: boolean;
-  pto_balance_days: number;
   personal_balance_days: number;
   sick_balance_days: number;
   failed_pin_attempts: number;

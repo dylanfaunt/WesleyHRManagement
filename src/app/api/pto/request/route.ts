@@ -5,11 +5,11 @@ import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepo
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import { notifyAdmins } from "@/lib/push/notify";
 
-const TYPE_LABEL = { pto: "PTO", personal: "personal day", sick: "sick day" } as const;
+const TYPE_LABEL = { personal: "personal day", sick: "sick day" } as const;
 
 const bodySchema = z
   .object({
-    type: z.enum(["pto", "personal", "sick"]),
+    type: z.enum(["personal", "sick"]),
     start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     notes: z.string().max(1000).optional(),

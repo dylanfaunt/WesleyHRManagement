@@ -12,7 +12,6 @@ interface DashboardData {
   employee: {
     full_name: string;
     role: EmployeeRole;
-    pto_balance_days: number;
     personal_balance_days: number;
     sick_balance_days: number;
   };
@@ -86,7 +85,6 @@ export default function DashboardPage() {
       <PushNotificationPrompt />
 
       <BalanceCards
-        ptoBalanceDays={data.employee.pto_balance_days}
         personalBalanceDays={data.employee.personal_balance_days}
         sickBalanceDays={data.employee.sick_balance_days}
       />

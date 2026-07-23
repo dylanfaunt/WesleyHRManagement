@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth/guard";
 import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
 import { notifyEmployee } from "@/lib/push/notify";
 
-const TYPE_LABEL = { pto: "PTO", personal: "personal day", sick: "sick day" } as const;
+const TYPE_LABEL = { personal: "personal day", sick: "sick day" } as const;
 
 const bodySchema = z.object({
   decision: z.enum(["approved", "denied"]),

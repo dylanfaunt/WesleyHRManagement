@@ -9,7 +9,6 @@ export interface EmployeeInfoUpdate {
   full_name: string;
   role: EmployeeRole;
   active: boolean;
-  pto_balance_days: number;
   personal_balance_days: number;
   sick_balance_days: number;
   late_clock_in_count: number;
@@ -25,7 +24,6 @@ export function EmployeeInfoForm({ employee, onSave, onResetPin }: EmployeeInfoF
   const [fullName, setFullName] = useState(employee.full_name);
   const [role, setRole] = useState<EmployeeRole>(employee.role);
   const [active, setActive] = useState(employee.active);
-  const [ptoBalance, setPtoBalance] = useState(String(employee.pto_balance_days));
   const [personalBalance, setPersonalBalance] = useState(String(employee.personal_balance_days));
   const [sickBalance, setSickBalance] = useState(String(employee.sick_balance_days));
   const [lateCount, setLateCount] = useState(String(employee.late_clock_in_count));
@@ -38,7 +36,6 @@ export function EmployeeInfoForm({ employee, onSave, onResetPin }: EmployeeInfoF
       full_name: fullName.trim(),
       role,
       active,
-      pto_balance_days: Number(ptoBalance) || 0,
       personal_balance_days: Number(personalBalance) || 0,
       sick_balance_days: Number(sickBalance) || 0,
       late_clock_in_count: Number(lateCount) || 0,
@@ -87,17 +84,7 @@ export function EmployeeInfoForm({ employee, onSave, onResetPin }: EmployeeInfoF
         <span className="text-sm text-brand-dark">Active</span>
       </label>
 
-      <div className="grid grid-cols-3 gap-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-brand-dark">PTO days</span>
-          <input
-            type="number"
-            step="0.5"
-            value={ptoBalance}
-            onChange={(e) => setPtoBalance(e.target.value)}
-            className="rounded-lg border border-brand-muted px-2 py-2 text-brand-dark"
-          />
-        </label>
+      <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-brand-dark">Personal</span>
           <input

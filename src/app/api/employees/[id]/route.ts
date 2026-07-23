@@ -23,7 +23,6 @@ const patchSchema = z.object({
   full_name: z.string().trim().min(1).optional(),
   role: z.enum(["employee", "admin"]).optional(),
   active: z.boolean().optional(),
-  pto_balance_days: z.number().optional(),
   personal_balance_days: z.number().optional(),
   sick_balance_days: z.number().optional(),
   late_clock_in_count: z.number().int().min(0).optional(),
@@ -52,7 +51,6 @@ export async function PATCH(
     full_name,
     role,
     active,
-    pto_balance_days,
     personal_balance_days,
     sick_balance_days,
     late_clock_in_count,
@@ -64,11 +62,9 @@ export async function PATCH(
   }
 
   const balanceUpdates: Partial<{
-    pto_balance_days: number;
     personal_balance_days: number;
     sick_balance_days: number;
   }> = {};
-  if (pto_balance_days !== undefined) balanceUpdates.pto_balance_days = pto_balance_days;
   if (personal_balance_days !== undefined) balanceUpdates.personal_balance_days = personal_balance_days;
   if (sick_balance_days !== undefined) balanceUpdates.sick_balance_days = sick_balance_days;
   if (Object.keys(balanceUpdates).length > 0) {

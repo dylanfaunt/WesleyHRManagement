@@ -15,13 +15,12 @@ interface RequestFormProps {
 }
 
 const TYPE_OPTIONS: { value: TimeOffType; label: string }[] = [
-  { value: "pto", label: "PTO" },
   { value: "personal", label: "Personal day" },
   { value: "sick", label: "Sick" },
 ];
 
 export function RequestForm({ onSubmit }: RequestFormProps) {
-  const [type, setType] = useState<TimeOffType>("pto");
+  const [type, setType] = useState<TimeOffType>("personal");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [notes, setNotes] = useState("");

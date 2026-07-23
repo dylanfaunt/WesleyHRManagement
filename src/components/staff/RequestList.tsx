@@ -1,7 +1,6 @@
 import type { TimeOffRequestRow } from "@/lib/types";
 
 const TYPE_LABEL: Record<TimeOffRequestRow["type"], string> = {
-  pto: "PTO",
   personal: "Personal",
   sick: "Sick",
 };

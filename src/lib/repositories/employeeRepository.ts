@@ -3,7 +3,6 @@ import { getSupabaseClient } from "@/lib/supabase";
 import type { EmployeeListItem, EmployeeRole, EmployeeRow, TimeOffType } from "@/lib/types";
 
 const BALANCE_COLUMN_BY_TYPE: Record<TimeOffType, keyof EmployeeRow> = {
-  pto: "pto_balance_days",
   personal: "personal_balance_days",
   sick: "sick_balance_days",
 };
@@ -123,7 +122,6 @@ export async function resetPin(employeeId: string): Promise<void> {
 export async function updateBalances(
   employeeId: string,
   balances: Partial<{
-    pto_balance_days: number;
     personal_balance_days: number;
     sick_balance_days: number;
   }>
@@ -195,7 +193,7 @@ export async function findAllForAdmin(
   let query = getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, pto_balance_days, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
     )
     .order("full_name", { ascending: true });
 
@@ -214,7 +212,7 @@ export async function findByIdForAdmin(
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, pto_balance_days, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
     )
     .eq("id", id)
     .maybeSingle();
