@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guard";
 import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
+import { notifyEmployee } from "@/lib/push/notify";
+
+const TYPE_LABEL = { pto: "PTO", personal: "personal day", sick: "sick day" } as const;
 
 const bodySchema = z.object({
   decision: z.enum(["approved", "denied"]),
@@ -27,7 +30,11 @@ export async function POST(
       session.employeeId
     );
 
-    // TODO(milestone 5): notify the requesting employee via web push.
+    await notifyEmployee(updated.employee_id, {
+      title: "Time-off request update",
+      body: `Your ${TYPE_LABEL[updated.type]} request (${updated.start_date} – ${updated.end_date}) was ${updated.status}`,
+      url: "/requests",
+    });
 
     return NextResponse.json({ request: updated });
   } catch (err) {

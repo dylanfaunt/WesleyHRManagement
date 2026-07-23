@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BalanceCards } from "@/components/staff/BalanceCards";
 import { HoursTable } from "@/components/staff/HoursTable";
+import { PushNotificationPrompt } from "@/components/staff/PushNotificationPrompt";
 import type { DaySummary } from "@/lib/hours/calculate";
 import type { EmployeeRole } from "@/lib/types";
 
@@ -81,6 +82,8 @@ export default function DashboardPage() {
           Log out
         </button>
       </div>
+
+      <PushNotificationPrompt />
 
       <BalanceCards
         ptoBalanceDays={data.employee.pto_balance_days}

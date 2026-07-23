@@ -6,6 +6,7 @@ import { isLockedOut, registerFailedAttempt, clearFailedAttempts } from "@/lib/a
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import * as clockEventRepository from "@/lib/repositories/clockEventRepository";
 import { checkAndRecordLateArrival } from "@/lib/attendance/lateTracking";
+import { notifyAdmins } from "@/lib/push/notify";
 
 const bodySchema = z.object({
   employee_id: z.string().uuid(),
@@ -67,8 +68,11 @@ export async function POST(request: NextRequest) {
 
     const { shouldAlertAdmins } = await checkAndRecordLateArrival(employee.id, event.occurred_at);
     if (shouldAlertAdmins) {
-      // TODO(milestone 5): notify admins via web push that this employee has
-      // hit the late-arrival threshold for the semester.
+      await notifyAdmins({
+        title: "Late-arrival alert",
+        body: `${employee.full_name} has reached 3 late clock-ins this semester`,
+        url: `/admin/employees/${employee.id}`,
+      });
     }
   }
 

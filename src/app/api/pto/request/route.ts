@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth/guard";
 import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
+import * as employeeRepository from "@/lib/repositories/employeeRepository";
+import { notifyAdmins } from "@/lib/push/notify";
+
+const TYPE_LABEL = { pto: "PTO", personal: "personal day", sick: "sick day" } as const;
 
 const bodySchema = z
   .object({
@@ -29,7 +33,12 @@ export async function POST(request: NextRequest) {
     ...parsed.data,
   });
 
-  // TODO(milestone 5): notify admins via web push once VAPID is wired up.
+  const employee = await employeeRepository.findById(session.employeeId);
+  await notifyAdmins({
+    title: "New time-off request",
+    body: `${employee?.full_name ?? "An employee"} requested ${TYPE_LABEL[created.type]} (${created.start_date} – ${created.end_date})`,
+    url: "/admin/requests",
+  });
 
   return NextResponse.json({ request: created }, { status: 201 });
 }

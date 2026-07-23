@@ -142,6 +142,15 @@ export async function clearReminderFlag(employeeId: string): Promise<void> {
   if (error) throw error;
 }
 
+export async function setReminderSent(employeeId: string): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ last_reminder_sent_at: new Date().toISOString() })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
 export async function findAll(): Promise<EmployeeRow[]> {
   const { data, error } = await getSupabaseClient()
     .from("employees")
