@@ -8,8 +8,10 @@ import { CHURCH_TIMEZONE } from "@/lib/hours/calculate";
 
 export interface LateCheckResult {
   isLate: boolean;
-  /** True only the first time this employee's count crosses the alert threshold since the last semester reset. */
+  /** True only when the new count lands on one of the alert thresholds (3, 5, 7, 10) and hasn't already been notified this semester. */
   shouldAlertAdmins: boolean;
+  /** The employee's updated late-arrival count. Present when isLate is true. */
+  count?: number;
 }
 
 const NOT_LATE: LateCheckResult = { isLate: false, shouldAlertAdmins: false };
@@ -47,6 +49,6 @@ export async function checkAndRecordLateArrival(
 
   if (occurredAt <= threshold) return NOT_LATE;
 
-  const { shouldAlert } = await employeeRepository.incrementLateCount(employeeId);
-  return { isLate: true, shouldAlertAdmins: shouldAlert };
+  const { count, shouldAlert } = await employeeRepository.incrementLateCount(employeeId);
+  return { isLate: true, shouldAlertAdmins: shouldAlert, count };
 }

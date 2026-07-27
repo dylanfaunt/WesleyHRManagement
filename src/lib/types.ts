@@ -15,7 +15,7 @@ export interface EmployeeRow {
   pin_locked_until: string | null;
   last_reminder_sent_at: string | null;
   late_clock_in_count: number;
-  late_alert_sent: boolean;
+  late_alert_threshold_reached: number;
   created_at: string;
   updated_at: string;
 }

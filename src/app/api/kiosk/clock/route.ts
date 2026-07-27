@@ -66,11 +66,14 @@ export async function POST(request: NextRequest) {
   if (nextType === "clock_in") {
     await employeeRepository.clearReminderFlag(employee.id);
 
-    const { shouldAlertAdmins } = await checkAndRecordLateArrival(employee.id, event.occurred_at);
+    const { shouldAlertAdmins, count } = await checkAndRecordLateArrival(
+      employee.id,
+      event.occurred_at
+    );
     if (shouldAlertAdmins) {
       await notifyAdmins({
         title: "Late-arrival alert",
-        body: `${employee.full_name} has reached 3 late clock-ins this semester`,
+        body: `${employee.full_name} has reached ${count} late clock-ins this semester`,
         url: `/admin/employees/${employee.id}`,
       });
     }

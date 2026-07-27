@@ -193,7 +193,7 @@ export async function findAllForAdmin(
   let query = getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, created_at, updated_at"
     )
     .order("full_name", { ascending: true });
 
@@ -212,7 +212,7 @@ export async function findByIdForAdmin(
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_sent, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, created_at, updated_at"
     )
     .eq("id", id)
     .maybeSingle();
@@ -241,9 +241,10 @@ export async function decrementBalance(
   if (error) throw error;
 }
 
-const LATE_ALERT_THRESHOLD = 3;
+// Notify admins at each of these late-arrival counts, then stay quiet for the rest of the semester.
+const LATE_ALERT_THRESHOLDS = [3, 5, 7, 10];
 
-/** Increments an employee's late-arrival count. Returns shouldAlert=true only the first time the count crosses the threshold since the last reset. */
+/** Increments an employee's late-arrival count. Returns shouldAlert=true only when the new count is one of LATE_ALERT_THRESHOLDS and hasn't already been notified. */
 export async function incrementLateCount(
   employeeId: string
 ): Promise<{ count: number; shouldAlert: boolean }> {
@@ -251,13 +252,14 @@ export async function incrementLateCount(
   if (!employee) throw new Error("Employee not found");
 
   const count = employee.late_clock_in_count + 1;
-  const shouldAlert = count >= LATE_ALERT_THRESHOLD && !employee.late_alert_sent;
+  const shouldAlert =
+    LATE_ALERT_THRESHOLDS.includes(count) && count > employee.late_alert_threshold_reached;
 
   const { error } = await getSupabaseClient()
     .from("employees")
     .update({
       late_clock_in_count: count,
-      ...(shouldAlert ? { late_alert_sent: true } : {}),
+      ...(shouldAlert ? { late_alert_threshold_reached: count } : {}),
     })
     .eq("id", employeeId);
 
@@ -274,11 +276,11 @@ export async function setLateCount(employeeId: string, count: number): Promise<v
   if (error) throw error;
 }
 
-/** Semester reset — clears every employee's late count and re-arms the alert. */
+/** Semester reset — clears every employee's late count and re-arms all alert thresholds. */
 export async function resetAllLateCounts(): Promise<void> {
   const { error } = await getSupabaseClient()
     .from("employees")
-    .update({ late_clock_in_count: 0, late_alert_sent: false })
+    .update({ late_clock_in_count: 0, late_alert_threshold_reached: 0 })
     .not("id", "is", null);
 
   if (error) throw error;

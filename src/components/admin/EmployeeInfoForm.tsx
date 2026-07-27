@@ -110,8 +110,10 @@ export function EmployeeInfoForm({ employee, onSave, onResetPin }: EmployeeInfoF
       <label className="flex flex-col gap-1">
         <span className="text-sm text-brand-dark">
           Late arrivals this semester
-          {employee.late_alert_sent && (
-            <span className="ml-1 text-xs text-red-600">(admins already alerted)</span>
+          {employee.late_alert_threshold_reached > 0 && (
+            <span className="ml-1 text-xs text-red-600">
+              (admins alerted at {employee.late_alert_threshold_reached})
+            </span>
           )}
         </span>
         <input
