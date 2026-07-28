@@ -130,7 +130,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-10">
-      <h1 className="text-3xl font-bold text-brand-dark">Wesley Time Clock</h1>
+      <h1 className="text-3xl font-bold text-brand-dark">Wesley Employee HR Page</h1>
 
       {step === "search" && (
         <EmployeePicker employees={employees} onSelect={handleSelect} />

@@ -1,6 +1,6 @@
 {
-  "name": "Wesley Time Clock — Kiosk",
-  "short_name": "Time Clock",
+  "name": "Clock In/Out",
+  "short_name": "Clock In/Out",
   "start_url": "/kiosk",
   "display": "standalone",
   "background_color": "#ffffff",

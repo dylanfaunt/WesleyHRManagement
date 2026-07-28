@@ -1,6 +1,6 @@
 {
-  "name": "Wesley Time Clock",
-  "short_name": "Time Clock",
+  "name": "Wesley Employee HR Page",
+  "short_name": "Wesley HR",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

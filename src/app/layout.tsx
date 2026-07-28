@@ -11,7 +11,7 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
-  title: "Wesley Time Clock",
+  title: "Wesley Employee HR Page",
   description: "Employee time clock and time-off requests for UGA Wesley Foundation",
   manifest: "/manifest.json",
   icons: {
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Time Clock",
+    title: "Wesley HR",
   },
 };
 

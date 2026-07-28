@@ -149,7 +149,7 @@ export default function KioskPage() {
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <h1 className="text-3xl font-bold text-brand-dark">Wesley Time Clock</h1>
+      <h1 className="text-3xl font-bold text-brand-dark">Clock In/Out</h1>
 
       {step === "search" && (
         <EmployeePicker employees={employees} onSelect={handleSelect} />
