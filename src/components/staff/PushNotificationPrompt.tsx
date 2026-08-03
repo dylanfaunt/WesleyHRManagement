@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const DISMISSED_KEY = "wtc_push_prompt_dismissed";
 
@@ -22,6 +22,32 @@ export function PushNotificationPrompt() {
   const [visible, setVisible] = useState(shouldOfferPush);
   const [status, setStatus] = useState<"idle" | "subscribing">("idle");
   const [error, setError] = useState<string | null>(null);
+
+  // Browser-level push subscriptions aren't tied to which employee is
+  // logged in — if this device already granted permission (e.g. under a
+  // different employee previously), the "Enable" banner never re-shows, so
+  // the subscription's employee_id in our DB can silently go stale after a
+  // login switch. Re-sync on every mount (login/dashboard visit) so the
+  // subscription always points at whoever's currently signed in here.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    if (Notification.permission !== "granted") return;
+
+    navigator.serviceWorker.ready
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((subscription) => {
+        if (!subscription) return;
+        return fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(subscription.toJSON()),
+        });
+      })
+      .catch(() => {
+        // Best-effort resync — silent failure is fine, nothing user-facing depends on it.
+      });
+  }, []);
 
   async function handleEnable() {
     setStatus("subscribing");
