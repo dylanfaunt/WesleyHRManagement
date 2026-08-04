@@ -38,13 +38,15 @@ export async function findById(id: string): Promise<EmployeeRow | null> {
   return data;
 }
 
-export async function create(input: {
+/** Admin-assigned-PIN creation — sets pin_hash directly, no self-setup step for this employee. */
+export async function createWithPin(input: {
   full_name: string;
   role: EmployeeRole;
+  pin_hash: string;
 }): Promise<EmployeeRow> {
   const { data, error } = await getSupabaseClient()
     .from("employees")
-    .insert({ full_name: input.full_name, role: input.role })
+    .insert(input)
     .select("*")
     .single();
 
@@ -52,15 +54,15 @@ export async function create(input: {
   return data;
 }
 
-export async function createMany(
-  fullNames: string[],
+export async function createManyWithPins(
+  entries: { full_name: string; pin_hash: string }[],
   role: EmployeeRole
 ): Promise<EmployeeRow[]> {
-  if (fullNames.length === 0) return [];
+  if (entries.length === 0) return [];
 
   const { data, error } = await getSupabaseClient()
     .from("employees")
-    .insert(fullNames.map((full_name) => ({ full_name, role })))
+    .insert(entries.map((entry) => ({ ...entry, role })))
     .select("*");
 
   if (error) throw error;
@@ -193,7 +195,7 @@ export async function findAllForAdmin(
   let query = getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, created_at, updated_at"
     )
     .order("full_name", { ascending: true });
 
@@ -212,7 +214,7 @@ export async function findByIdForAdmin(
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, created_at, updated_at"
     )
     .eq("id", id)
     .maybeSingle();
@@ -303,6 +305,58 @@ export async function resetAllSickBalances(): Promise<void> {
   const { error } = await getSupabaseClient()
     .from("employees")
     .update({ sick_balance_days: DEFAULT_SICK_BALANCE_DAYS })
+    .not("id", "is", null);
+
+  if (error) throw error;
+}
+
+/** Active employees who have a PIN set — the candidate pool for PIN lookup/uniqueness checks. */
+export async function findActiveWithPin(): Promise<EmployeeRow[]> {
+  const { data, error } = await getSupabaseClient()
+    .from("employees")
+    .select("*")
+    .eq("active", true)
+    .not("pin_hash", "is", null);
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Admin-assigned PIN — sets it directly (creation, or "Set new PIN" on reset), clearing any lockout state. */
+export async function setPinDirectly(employeeId: string, pinHash: string): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ pin_hash: pinHash, failed_pin_attempts: 0, pin_locked_until: null })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
+export async function incrementNoShowCount(employeeId: string): Promise<void> {
+  const employee = await findById(employeeId);
+  if (!employee) throw new Error("Employee not found");
+
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ no_show_count: employee.no_show_count + 1 })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
+export async function setNoShowCount(employeeId: string, count: number): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ no_show_count: count })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
+export async function resetAllNoShowCounts(): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ no_show_count: 0 })
     .not("id", "is", null);
 
   if (error) throw error;

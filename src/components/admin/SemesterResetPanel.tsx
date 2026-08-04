@@ -7,6 +7,7 @@ interface SemesterResetPanelProps {
     lateCounts: boolean;
     personalDays: boolean;
     sickDays: boolean;
+    noShowCounts: boolean;
   }) => Promise<void>;
 }
 
@@ -14,15 +15,17 @@ export function SemesterResetPanel({ onReset }: SemesterResetPanelProps) {
   const [lateCounts, setLateCounts] = useState(false);
   const [personalDays, setPersonalDays] = useState(false);
   const [sickDays, setSickDays] = useState(false);
+  const [noShowCounts, setNoShowCounts] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  const nothingSelected = !lateCounts && !personalDays && !sickDays;
+  const nothingSelected = !lateCounts && !personalDays && !sickDays && !noShowCounts;
 
   async function handleReset() {
     const items = [
       lateCounts && "late-arrival counts",
       personalDays && "personal day balances (back to 4)",
       sickDays && "sick day balances (back to 6)",
+      noShowCounts && "no-show counts",
     ].filter(Boolean);
 
     const confirmed = window.confirm(
@@ -31,11 +34,12 @@ export function SemesterResetPanel({ onReset }: SemesterResetPanelProps) {
     if (!confirmed) return;
 
     setResetting(true);
-    await onReset({ lateCounts, personalDays, sickDays });
+    await onReset({ lateCounts, personalDays, sickDays, noShowCounts });
     setResetting(false);
     setLateCounts(false);
     setPersonalDays(false);
     setSickDays(false);
+    setNoShowCounts(false);
     window.alert("Reset complete.");
   }
 
@@ -53,6 +57,14 @@ export function SemesterResetPanel({ onReset }: SemesterResetPanelProps) {
           onChange={(e) => setLateCounts(e.target.checked)}
         />
         Reset late-arrival counts
+      </label>
+      <label className="flex items-center gap-2 text-sm text-brand-dark">
+        <input
+          type="checkbox"
+          checked={noShowCounts}
+          onChange={(e) => setNoShowCounts(e.target.checked)}
+        />
+        Reset no-show counts
       </label>
       <label className="flex items-center gap-2 text-sm text-brand-dark">
         <input

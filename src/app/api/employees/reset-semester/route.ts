@@ -8,13 +8,16 @@ const bodySchema = z
     lateCounts: z.boolean().default(false),
     personalDays: z.boolean().default(false),
     sickDays: z.boolean().default(false),
+    noShowCounts: z.boolean().default(false),
   })
-  .refine((body) => body.lateCounts || body.personalDays || body.sickDays, {
-    message: "Select at least one thing to reset",
-  });
+  .refine(
+    (body) => body.lateCounts || body.personalDays || body.sickDays || body.noShowCounts,
+    { message: "Select at least one thing to reset" }
+  );
 
-// New semester/year — resets whichever of late-arrival counts, personal day
-// balances, and sick day balances the admin selected, for every employee.
+// New semester/year — resets whichever of late-arrival counts, no-show
+// counts, personal day balances, and sick day balances the admin selected,
+// for every employee.
 export async function POST(request: NextRequest) {
   const session = await requireAdmin();
   if (!session.ok) return session.response;
@@ -24,11 +27,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const { lateCounts, personalDays, sickDays } = parsed.data;
+  const { lateCounts, personalDays, sickDays, noShowCounts } = parsed.data;
 
   if (lateCounts) await employeeRepository.resetAllLateCounts();
   if (personalDays) await employeeRepository.resetAllPersonalBalances();
   if (sickDays) await employeeRepository.resetAllSickBalances();
+  if (noShowCounts) await employeeRepository.resetAllNoShowCounts();
 
   return new NextResponse(null, { status: 204 });
 }

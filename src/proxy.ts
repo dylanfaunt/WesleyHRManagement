@@ -21,6 +21,7 @@ export const config = {
     "/dashboard/:path*",
     "/requests/:path*",
     "/admin/:path*",
+    "/director/:path*",
   ],
 };
 
@@ -85,6 +86,17 @@ export async function proxy(request: NextRequest) {
       return redirectTo(request, "/login");
     }
     if (session.role !== "admin") {
+      return redirectTo(request, "/dashboard");
+    }
+    return withRefreshedSession(session);
+  }
+
+  if (pathname.startsWith("/director")) {
+    const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+    if (!session) {
+      return redirectTo(request, "/login");
+    }
+    if (session.role !== "director" && session.role !== "admin") {
       return redirectTo(request, "/dashboard");
     }
     return withRefreshedSession(session);

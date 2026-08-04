@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guard";
 import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
-import { notifyEmployee } from "@/lib/push/notify";
+import * as employeeRepository from "@/lib/repositories/employeeRepository";
+import { notifyEmployee, notifyDirectorsForEmployee } from "@/lib/push/notify";
 
 const TYPE_LABEL = { personal: "personal day", sick: "sick day" } as const;
 
@@ -35,6 +36,15 @@ export async function POST(
       body: `Your ${TYPE_LABEL[updated.type]} request (${updated.start_date} – ${updated.end_date}) was ${updated.status}`,
       url: "/requests",
     });
+
+    if (updated.status === "approved") {
+      const employee = await employeeRepository.findById(updated.employee_id);
+      await notifyDirectorsForEmployee(updated.employee_id, {
+        title: "Time off approved",
+        body: `${employee?.full_name ?? "An employee"}'s ${TYPE_LABEL[updated.type]} request (${updated.start_date} – ${updated.end_date}) was approved`,
+        url: "/director",
+      });
+    }
 
     return NextResponse.json({ request: updated });
   } catch (err) {

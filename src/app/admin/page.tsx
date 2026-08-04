@@ -5,6 +5,7 @@ import Link from "next/link";
 
 export default function AdminHomePage() {
   const [unresolvedCount, setUnresolvedCount] = useState<number | null>(null);
+  const [pendingCount, setPendingCount] = useState<number | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -13,6 +14,15 @@ export default function AdminHomePage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!ignore && data) setUnresolvedCount(data.flags.length);
+      })
+      .catch(() => {
+        // Non-critical banner — fail silently rather than blocking the page.
+      });
+
+    fetch("/api/pto?scope=all&status=pending")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!ignore && data) setPendingCount(data.requests.length);
       })
       .catch(() => {
         // Non-critical banner — fail silently rather than blocking the page.
@@ -30,6 +40,15 @@ export default function AdminHomePage() {
       </Link>
 
       <h1 className="text-2xl font-bold text-brand-dark">Admin</h1>
+
+      {pendingCount !== null && pendingCount > 0 && (
+        <Link
+          href="/admin/requests"
+          className="rounded-lg bg-brand-muted px-4 py-3 font-medium text-brand-dark"
+        >
+          {`${pendingCount} pending time-off request${pendingCount === 1 ? "" : "s"} — review →`}
+        </Link>
+      )}
 
       {unresolvedCount !== null && unresolvedCount > 0 && (
         <Link
@@ -64,6 +83,18 @@ export default function AdminHomePage() {
           className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
         >
           Manage employees
+        </Link>
+        <Link
+          href="/admin/ministry-areas"
+          className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
+        >
+          Ministry areas
+        </Link>
+        <Link
+          href="/director"
+          className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
+        >
+          Director view (all teams)
         </Link>
         <Link
           href="/admin/schedule"

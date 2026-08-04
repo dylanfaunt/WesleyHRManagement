@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guard";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
+import * as ministryAreaRepository from "@/lib/repositories/ministryAreaRepository";
+import { hashPin, isPinTaken } from "@/lib/auth/pin";
 
 export async function GET(request: NextRequest) {
   const session = await requireAdmin();
@@ -14,11 +16,13 @@ export async function GET(request: NextRequest) {
 
 const createSchema = z.object({
   full_name: z.string().trim().min(1),
-  role: z.enum(["employee", "admin"]).default("employee"),
+  role: z.enum(["employee", "admin", "director"]).default("employee"),
+  pin: z.string().regex(/^\d{4}$/, "PIN must be exactly 4 digits"),
+  ministry_area_ids: z.array(z.string().uuid()).default([]),
 });
 
-// No PIN is set here — the employee chooses their own the first time they
-// select their name on the kiosk or staff login.
+// Admin assigns the PIN directly at creation — communicated to the
+// employee offline. No self-setup step for employees created this way.
 export async function POST(request: NextRequest) {
   const session = await requireAdmin();
   if (!session.ok) return session.response;
@@ -28,8 +32,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const created = await employeeRepository.create(parsed.data);
-  const employee = await employeeRepository.findByIdForAdmin(created.id);
+  const { full_name, role, pin, ministry_area_ids } = parsed.data;
 
+  if (await isPinTaken(pin)) {
+    return NextResponse.json({ error: "That PIN is already in use" }, { status: 409 });
+  }
+
+  const pinHash = await hashPin(pin);
+  const created = await employeeRepository.createWithPin({ full_name, role, pin_hash: pinHash });
+
+  if (ministry_area_ids.length > 0) {
+    await ministryAreaRepository.setForEmployee(created.id, ministry_area_ids);
+  }
+
+  const employee = await employeeRepository.findByIdForAdmin(created.id);
   return NextResponse.json({ employee }, { status: 201 });
 }

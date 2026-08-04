@@ -68,6 +68,7 @@ export default function AdminSchedulePage() {
     lateCounts: boolean;
     personalDays: boolean;
     sickDays: boolean;
+    noShowCounts: boolean;
   }) {
     await fetch("/api/employees/reset-semester", {
       method: "POST",

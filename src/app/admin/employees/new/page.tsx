@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BulkEmployeeForm } from "@/components/admin/BulkEmployeeForm";
-import type { EmployeeRole } from "@/lib/types";
+import { MinistryAreaCheckboxes } from "@/components/admin/MinistryAreaCheckboxes";
+import type { EmployeeRole, MinistryAreaRow } from "@/lib/types";
 
 type Mode = "single" | "bulk";
 
@@ -11,14 +12,28 @@ export default function NewEmployeePage() {
   const [mode, setMode] = useState<Mode>("single");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<EmployeeRole>("employee");
+  const [pin, setPin] = useState("");
+  const [ministryAreaIds, setMinistryAreaIds] = useState<string[]>([]);
+  const [areas, setAreas] = useState<MinistryAreaRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/ministry-areas")
+      .then((res) => (res.ok ? res.json() : { areas: [] }))
+      .then((data) => setAreas(data.areas))
+      .catch(() => setAreas([]));
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
     if (!fullName.trim()) {
       setError("Name is required");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setError("PIN must be exactly 4 digits");
       return;
     }
 
@@ -28,7 +43,12 @@ export default function NewEmployeePage() {
     const res = await fetch("/api/employees", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: fullName.trim(), role }),
+      body: JSON.stringify({
+        full_name: fullName.trim(),
+        role,
+        pin,
+        ministry_area_ids: ministryAreaIds,
+      }),
     });
 
     setSubmitting(false);
@@ -43,13 +63,14 @@ export default function NewEmployeePage() {
   }
 
   async function handleBulkSubmit(
-    fullNames: string[],
-    bulkRole: EmployeeRole
+    entries: { full_name: string; pin: string }[],
+    bulkRole: EmployeeRole,
+    bulkMinistryAreaIds: string[]
   ): Promise<string | null> {
     const res = await fetch("/api/employees/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_names: fullNames, role: bulkRole }),
+      body: JSON.stringify({ entries, role: bulkRole, ministry_area_ids: bulkMinistryAreaIds }),
     });
 
     if (!res.ok) {
@@ -100,6 +121,17 @@ export default function NewEmployeePage() {
           </label>
 
           <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-brand-dark">PIN (4 digits)</span>
+            <input
+              inputMode="numeric"
+              maxLength={4}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-brand-dark">Role</span>
             <select
               value={role}
@@ -107,9 +139,16 @@ export default function NewEmployeePage() {
               className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
             >
               <option value="employee">Employee</option>
+              <option value="director">Director</option>
               <option value="admin">Admin</option>
             </select>
           </label>
+
+          <MinistryAreaCheckboxes
+            areas={areas}
+            selectedIds={ministryAreaIds}
+            onChange={setMinistryAreaIds}
+          />
 
           {error && <p className="text-red-600">{error}</p>}
 
@@ -122,12 +161,12 @@ export default function NewEmployeePage() {
           </button>
         </form>
       ) : (
-        <BulkEmployeeForm onSubmit={handleBulkSubmit} />
+        <BulkEmployeeForm areas={areas} onSubmit={handleBulkSubmit} />
       )}
 
       <p className="text-sm text-brand">
-        They&apos;ll choose their own 4-digit PIN the first time they select their name on
-        the kiosk or staff login.
+        Tell them their PIN yourself — they&apos;ll use it to sign in directly, no separate
+        setup step.
       </p>
     </div>
   );

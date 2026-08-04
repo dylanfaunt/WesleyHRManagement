@@ -49,7 +49,10 @@ export async function runNoShowCheck(): Promise<number> {
     );
     if (excused) continue;
 
-    await noShowRepository.create(employee.id, dateStr);
+    const isNewFlag = await noShowRepository.create(employee.id, dateStr);
+    if (isNewFlag) {
+      await employeeRepository.incrementNoShowCount(employee.id);
+    }
     flagged++;
   }
 

@@ -4,10 +4,10 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { EmployeeInfoForm, type EmployeeInfoUpdate } from "@/components/admin/EmployeeInfoForm";
-import type { ClockEventRow, ClockEventType, EmployeeRow } from "@/lib/types";
+import type { ClockEventRow, ClockEventType, EmployeeRow, MinistryAreaRow } from "@/lib/types";
 import { CHURCH_TIMEZONE, type HoursResult } from "@/lib/hours/calculate";
 
-type AdminEmployee = Omit<EmployeeRow, "pin_hash">;
+type AdminEmployee = Omit<EmployeeRow, "pin_hash"> & { ministry_area_ids: string[] };
 
 interface ClockEventsData {
   employee: { id: string; full_name: string };
@@ -35,6 +35,7 @@ export default function AdminEmployeeClockEventsPage({
   const { id } = use(params);
 
   const [employee, setEmployee] = useState<AdminEmployee | null>(null);
+  const [areas, setAreas] = useState<MinistryAreaRow[]>([]);
   const [data, setData] = useState<ClockEventsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -66,6 +67,10 @@ export default function AdminEmployeeClockEventsPage({
   useEffect(() => {
     loadEmployee();
     load();
+    fetch("/api/ministry-areas")
+      .then((res) => (res.ok ? res.json() : { areas: [] }))
+      .then((json) => setAreas(json.areas))
+      .catch(() => setAreas([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -85,6 +90,20 @@ export default function AdminEmployeeClockEventsPage({
       body: JSON.stringify({ resetPin: true }),
     });
     loadEmployee();
+  }
+
+  async function handleSetNewPin(pin: string): Promise<string | null> {
+    const res = await fetch(`/api/employees/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPin: pin }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      return json.error || "Something went wrong";
+    }
+    loadEmployee();
+    return null;
   }
 
   async function addEvent(eventType: ClockEventType, datetimeLocal: string) {
@@ -145,7 +164,13 @@ export default function AdminEmployeeClockEventsPage({
 
       <h1 className="text-2xl font-bold text-brand-dark">{employee.full_name}</h1>
 
-      <EmployeeInfoForm employee={employee} onSave={handleSaveInfo} onResetPin={handleResetPin} />
+      <EmployeeInfoForm
+        employee={employee}
+        areas={areas}
+        onSave={handleSaveInfo}
+        onResetPin={handleResetPin}
+        onSetNewPin={handleSetNewPin}
+      />
 
       {data.hours.openSession && (
         <div className="flex flex-col gap-2 rounded-lg bg-brand-muted px-4 py-3">

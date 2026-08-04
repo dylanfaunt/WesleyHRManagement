@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guard";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
+import * as ministryAreaRepository from "@/lib/repositories/ministryAreaRepository";
+import { hashPin, isPinTaken } from "@/lib/auth/pin";
 
 export async function GET(
   request: NextRequest,
@@ -16,16 +18,20 @@ export async function GET(
     return NextResponse.json({ error: "Employee not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ employee });
+  const ministryAreaIds = await ministryAreaRepository.findAreaIdsForEmployee(id);
+  return NextResponse.json({ employee: { ...employee, ministry_area_ids: ministryAreaIds } });
 }
 
 const patchSchema = z.object({
   full_name: z.string().trim().min(1).optional(),
-  role: z.enum(["employee", "admin"]).optional(),
+  role: z.enum(["employee", "admin", "director"]).optional(),
   active: z.boolean().optional(),
   personal_balance_days: z.number().optional(),
   sick_balance_days: z.number().optional(),
   late_clock_in_count: z.number().int().min(0).optional(),
+  no_show_count: z.number().int().min(0).optional(),
+  ministry_area_ids: z.array(z.string().uuid()).optional(),
+  newPin: z.string().regex(/^\d{4}$/, "PIN must be exactly 4 digits").optional(),
   resetPin: z.literal(true).optional(),
 });
 
@@ -54,8 +60,20 @@ export async function PATCH(
     personal_balance_days,
     sick_balance_days,
     late_clock_in_count,
+    no_show_count,
+    ministry_area_ids,
+    newPin,
     resetPin,
   } = parsed.data;
+
+  if (newPin) {
+    if (await isPinTaken(newPin, id)) {
+      return NextResponse.json({ error: "That PIN is already in use" }, { status: 409 });
+    }
+    await employeeRepository.setPinDirectly(id, await hashPin(newPin));
+  } else if (resetPin) {
+    await employeeRepository.resetPin(id);
+  }
 
   if (full_name !== undefined || role !== undefined || active !== undefined) {
     await employeeRepository.setActiveAndRole(id, { full_name, role, active });
@@ -75,10 +93,15 @@ export async function PATCH(
     await employeeRepository.setLateCount(id, late_clock_in_count);
   }
 
-  if (resetPin) {
-    await employeeRepository.resetPin(id);
+  if (no_show_count !== undefined) {
+    await employeeRepository.setNoShowCount(id, no_show_count);
+  }
+
+  if (ministry_area_ids !== undefined) {
+    await ministryAreaRepository.setForEmployee(id, ministry_area_ids);
   }
 
   const updated = await employeeRepository.findByIdForAdmin(id);
-  return NextResponse.json({ employee: updated });
+  const updatedMinistryAreaIds = await ministryAreaRepository.findAreaIdsForEmployee(id);
+  return NextResponse.json({ employee: { ...updated, ministry_area_ids: updatedMinistryAreaIds } });
 }

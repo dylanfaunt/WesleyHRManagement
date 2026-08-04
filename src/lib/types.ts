@@ -1,4 +1,4 @@
-export type EmployeeRole = "employee" | "admin";
+export type EmployeeRole = "employee" | "admin" | "director";
 export type ClockEventType = "clock_in" | "clock_out";
 export type TimeOffType = "personal" | "sick";
 export type RequestStatus = "pending" | "approved" | "denied";
@@ -16,8 +16,15 @@ export interface EmployeeRow {
   last_reminder_sent_at: string | null;
   late_clock_in_count: number;
   late_alert_threshold_reached: number;
+  no_show_count: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface MinistryAreaRow {
+  id: string;
+  name: string;
+  created_at: string;
 }
 
 export interface EmployeeListItem {

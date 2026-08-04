@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { EmployeePicker } from "@/components/shared/EmployeePicker";
+import { useState } from "react";
 import { PinPad } from "@/components/shared/PinPad";
 import { ClockStatusCard } from "@/components/kiosk/ClockStatusCard";
-import type { EmployeeListItem } from "@/lib/types";
 
-type Step =
-  | "loading"
-  | "search"
-  | "setup-choose"
-  | "setup-confirm"
-  | "pin-entry"
-  | "result";
+type Step = "pin-entry" | "action-choice" | "result";
+
+interface MatchedEmployee {
+  employee_id: string;
+  full_name: string;
+  status: "clocked_in" | "clocked_out";
+  since: string | null;
+  pin: string; // held only long enough to submit the chosen action
+}
 
 interface ClockResult {
   employeeName: string;
@@ -22,70 +22,79 @@ interface ClockResult {
 
 const RESULT_DISPLAY_MS = 4000;
 
+function formatSince(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function KioskPage() {
-  const [step, setStep] = useState<Step>("loading");
-  const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
-  const [selected, setSelected] = useState<EmployeeListItem | null>(null);
-  const [firstPin, setFirstPin] = useState<string>("");
+  const [step, setStep] = useState<Step>("pin-entry");
+  const [matched, setMatched] = useState<MatchedEmployee | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
   const [resetSignal, setResetSignal] = useState(0);
   const [result, setResult] = useState<ClockResult | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [refreshToken, setRefreshToken] = useState(0);
+  const [busy, setBusy] = useState(false);
 
-  // Fetches the employee list on mount and whenever refreshToken changes
-  // (bumped by returnToSearch()). Kept as a self-contained effect rather than
-  // calling a shared callback, per React's guidance on effects vs event handlers.
-  useEffect(() => {
-    let ignore = false;
-
-    fetch("/api/kiosk/employees")
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to load employees");
-        return res.json();
-      })
-      .then((data) => {
-        if (ignore) return;
-        setEmployees(data.employees);
-        setLoadError(null);
-        setStep("search");
-      })
-      .catch(() => {
-        if (ignore) return;
-        setLoadError("Couldn't load the employee list. Pull to refresh or reload the page.");
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [refreshToken]);
-
-  function returnToSearch() {
-    setSelected(null);
-    setFirstPin("");
+  function returnToPinEntry() {
+    setMatched(null);
     setPinError(null);
     setResult(null);
-    setStep("loading");
-    setRefreshToken((t) => t + 1);
+    setStep("pin-entry");
+    setResetSignal((s) => s + 1);
   }
 
-  function handleSelect(employee: EmployeeListItem) {
-    setSelected(employee);
+  async function handlePinEntry(pin: string) {
+    setBusy(true);
     setPinError(null);
-    setStep(employee.needsSetup ? "setup-choose" : "pin-entry");
+
+    const res = await fetch("/api/kiosk/find-and-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin }),
+    });
+    const data = await res.json();
+    setBusy(false);
+
+    if (!res.ok) {
+      setPinError(data.message || "PIN not recognized");
+      setResetSignal((s) => s + 1);
+      return;
+    }
+
+    setMatched({
+      employee_id: data.employee_id,
+      full_name: data.full_name,
+      status: data.status,
+      since: data.since,
+      pin,
+    });
+    setStep("action-choice");
   }
 
-  async function submitClock(employeeId: string, pin: string) {
+  async function handleChooseAction(eventType: "clock_in" | "clock_out") {
+    if (!matched) return;
+    setBusy(true);
+
     const res = await fetch("/api/kiosk/clock", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ employee_id: employeeId, pin }),
+      body: JSON.stringify({
+        employee_id: matched.employee_id,
+        pin: matched.pin,
+        event_type: eventType,
+      }),
     });
     const data = await res.json();
+    setBusy(false);
 
     if (!res.ok) {
       setPinError(data.message || "Something went wrong");
       setResetSignal((s) => s + 1);
+      setStep("pin-entry");
       return;
     }
 
@@ -95,101 +104,57 @@ export default function KioskPage() {
       occurredAt: data.occurred_at,
     });
     setStep("result");
-    setTimeout(returnToSearch, RESULT_DISPLAY_MS);
-  }
-
-  async function handlePinEntry(pin: string) {
-    if (!selected) return;
-    setPinError(null);
-    await submitClock(selected.id, pin);
-  }
-
-  function handleChoosePin(pin: string) {
-    setFirstPin(pin);
-    setPinError(null);
-    setStep("setup-confirm");
-  }
-
-  async function handleConfirmPin(pin: string) {
-    if (!selected) return;
-
-    if (pin !== firstPin) {
-      setPinError("PINs didn't match — let's try again");
-      setFirstPin("");
-      setResetSignal((s) => s + 1);
-      setStep("setup-choose");
-      return;
-    }
-
-    const res = await fetch("/api/kiosk/set-pin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ employee_id: selected.id, pin, confirmPin: pin }),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      setPinError(data.error || "Something went wrong");
-      setFirstPin("");
-      setResetSignal((s) => s + 1);
-      setStep("setup-choose");
-      return;
-    }
-
-    await submitClock(selected.id, pin);
-  }
-
-  if (step === "loading") {
-    return <p className="text-lg text-brand-dark">Loading…</p>;
-  }
-
-  if (loadError) {
-    return <p className="text-lg text-red-600">{loadError}</p>;
+    setTimeout(returnToPinEntry, RESULT_DISPLAY_MS);
   }
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
       <h1 className="text-3xl font-bold text-brand-dark">Clock In/Out</h1>
 
-      {step === "search" && (
-        <EmployeePicker employees={employees} onSelect={handleSelect} />
+      {step === "pin-entry" && (
+        <PinPad
+          key={resetSignal}
+          label="Enter your PIN"
+          onComplete={handlePinEntry}
+          error={pinError}
+          disabled={busy}
+        />
       )}
 
-      {step === "setup-choose" && selected && (
-        <>
-          <PinPad
-            key={resetSignal}
-            label={`Welcome, ${selected.full_name.split(" ")[0]}! Choose a 4-digit PIN`}
-            onComplete={handleChoosePin}
-            error={pinError}
-          />
-          <button onClick={returnToSearch} className="text-brand underline">
-            Not you?
-          </button>
-        </>
-      )}
+      {step === "action-choice" && matched && (
+        <div className="flex flex-col items-center gap-6">
+          <div className="text-center">
+            <p className="text-2xl font-bold text-brand-dark">{matched.full_name}</p>
+            <p className="text-brand-dark">
+              {matched.status === "clocked_in" && matched.since
+                ? `Currently clocked in since ${formatSince(matched.since)}`
+                : matched.since
+                  ? `Currently clocked out (last: ${formatSince(matched.since)})`
+                  : "No clock history yet"}
+            </p>
+          </div>
 
-      {step === "setup-confirm" && selected && (
-        <>
-          <PinPad key={resetSignal} label="Confirm your PIN" onComplete={handleConfirmPin} error={pinError} />
-          <button onClick={returnToSearch} className="text-brand underline">
-            Not you?
-          </button>
-        </>
-      )}
+          <div className="flex gap-4">
+            <button
+              disabled={busy}
+              onClick={() => handleChooseAction("clock_in")}
+              className="rounded-lg bg-brand-dark px-8 py-4 text-lg font-semibold text-white disabled:opacity-50"
+            >
+              Clock In
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => handleChooseAction("clock_out")}
+              className="rounded-lg border-2 border-brand-dark px-8 py-4 text-lg font-semibold text-brand-dark disabled:opacity-50"
+            >
+              Clock Out
+            </button>
+          </div>
 
-      {step === "pin-entry" && selected && (
-        <>
-          <PinPad
-            key={resetSignal}
-            label={`Enter PIN for ${selected.full_name}`}
-            onComplete={handlePinEntry}
-            error={pinError}
-          />
-          <button onClick={returnToSearch} className="text-brand underline">
+          <button onClick={returnToPinEntry} className="text-brand underline">
             Not you?
           </button>
-        </>
+        </div>
       )}
 
       {step === "result" && result && (

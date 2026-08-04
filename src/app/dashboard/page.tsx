@@ -102,6 +102,14 @@ export default function DashboardPage() {
         >
           Time off requests
         </Link>
+        {(data.employee.role === "director" || data.employee.role === "admin") && (
+          <Link
+            href="/director"
+            className="rounded-lg border border-brand-muted px-4 py-3 text-center font-medium text-brand-dark"
+          >
+            My team
+          </Link>
+        )}
         {data.employee.role === "admin" && (
           <Link
             href="/admin"

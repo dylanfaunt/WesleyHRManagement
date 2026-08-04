@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireKioskCookie } from "@/lib/kiosk";
 import { verifyPin } from "@/lib/auth/pin";
-import { isLockedOut, registerFailedAttempt, clearFailedAttempts } from "@/lib/auth/rateLimit";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import * as clockEventRepository from "@/lib/repositories/clockEventRepository";
 import { checkAndRecordLateArrival } from "@/lib/attendance/lateTracking";
@@ -11,8 +10,16 @@ import { notifyAdmins } from "@/lib/push/notify";
 const bodySchema = z.object({
   employee_id: z.string().uuid(),
   pin: z.string(),
+  event_type: z.enum(["clock_in", "clock_out"]),
 });
 
+// The employee explicitly picks Clock In or Clock Out on the kiosk (after
+// find-and-status shows their current state) — this route re-verifies the
+// PIN (never trust a client-supplied employee_id without re-checking the
+// credential at the point of the state-changing action) but does NOT
+// validate the chosen action against their last event. Deliberately no
+// rejection on a "mismatched" choice — e.g. forgetting to clock out
+// yesterday and clocking in fresh today is valid, not an error.
 export async function POST(request: NextRequest) {
   if (!(await requireKioskCookie())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -23,47 +30,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const { employee_id, pin } = parsed.data;
+  const { employee_id, pin, event_type } = parsed.data;
 
   const employee = await employeeRepository.findById(employee_id);
-  if (!employee || !employee.active) {
+  if (!employee || !employee.active || !employee.pin_hash) {
     return NextResponse.json({ error: "Employee not found" }, { status: 404 });
-  }
-
-  if (employee.pin_hash === null) {
-    return NextResponse.json(
-      { error: "not_set_up", message: "This employee needs to set up a PIN first" },
-      { status: 400 }
-    );
-  }
-
-  if (isLockedOut(employee)) {
-    return NextResponse.json(
-      { error: "locked", message: "Too many attempts. Try again in a few minutes." },
-      { status: 423 }
-    );
   }
 
   const validPin = await verifyPin(pin, employee.pin_hash);
   if (!validPin) {
-    await registerFailedAttempt(employee);
     return NextResponse.json(
       { error: "invalid_pin", message: "Incorrect PIN" },
       { status: 401 }
     );
   }
 
-  await clearFailedAttempts(employee.id);
-
-  const lastEvent = await clockEventRepository.findLastForEmployee(employee.id);
-  const nextType = lastEvent?.event_type === "clock_in" ? "clock_out" : "clock_in";
-
   const event = await clockEventRepository.insert({
     employee_id: employee.id,
-    event_type: nextType,
+    event_type,
   });
 
-  if (nextType === "clock_in") {
+  if (event_type === "clock_in") {
     await employeeRepository.clearReminderFlag(employee.id);
 
     const { shouldAlertAdmins, count } = await checkAndRecordLateArrival(

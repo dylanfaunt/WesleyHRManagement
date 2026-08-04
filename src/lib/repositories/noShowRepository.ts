@@ -36,14 +36,16 @@ export async function dismiss(flagId: string, dismissedBy: string): Promise<NoSh
   return data;
 }
 
-/** No-op if this employee is already flagged for this date (unique constraint). */
-export async function create(employeeId: string, date: string): Promise<void> {
-  const { error } = await getSupabaseClient()
+/** No-op if this employee is already flagged for this date (unique constraint). Returns true only if a new row was actually inserted, so callers can avoid double-counting on a re-run. */
+export async function create(employeeId: string, date: string): Promise<boolean> {
+  const { data, error } = await getSupabaseClient()
     .from("no_show_flags")
     .upsert(
       { employee_id: employeeId, date },
       { onConflict: "employee_id,date", ignoreDuplicates: true }
-    );
+    )
+    .select("id");
 
   if (error) throw error;
+  return (data?.length ?? 0) > 0;
 }

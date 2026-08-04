@@ -1,0 +1,86 @@
+import { NextResponse } from "next/server";
+import { DateTime } from "luxon";
+import { requireSession } from "@/lib/auth/guard";
+import * as ministryAreaRepository from "@/lib/repositories/ministryAreaRepository";
+import * as employeeRepository from "@/lib/repositories/employeeRepository";
+import * as clockEventRepository from "@/lib/repositories/clockEventRepository";
+import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
+import { calculateHours, CHURCH_TIMEZONE } from "@/lib/hours/calculate";
+import type { ClockEventRow } from "@/lib/types";
+
+const DEFAULT_RANGE_DAYS = 14;
+
+// Directors see approved time-off + a team-status view scoped to whichever
+// ministry area(s) they lead. Admins hitting this same route see everyone
+// (no area scoping) — this is deliberately the same page admin uses to
+// satisfy "admin can see all of director's stuff too."
+export async function GET() {
+  const session = await requireSession();
+  if (!session.ok) return session.response;
+  if (session.role !== "director" && session.role !== "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  let scopedEmployeeIds: Set<string> | null = null;
+  if (session.role === "director") {
+    const areaIds = await ministryAreaRepository.findAreaIdsForEmployee(session.employeeId);
+    scopedEmployeeIds = new Set(await ministryAreaRepository.findEmployeeIdsForAreas(areaIds));
+  }
+
+  const allEmployees = await employeeRepository.findAllForAdmin();
+  const employees = scopedEmployeeIds
+    ? allEmployees.filter((e) => scopedEmployeeIds!.has(e.id))
+    : allEmployees;
+  const employeeIdSet = new Set(employees.map((e) => e.id));
+  const nameById = new Map(employees.map((e) => [e.id, e.full_name]));
+
+  const allApproved = await timeOffRequestRepository.findAll("approved");
+  const approvedRequests = allApproved
+    .filter((r) => employeeIdSet.has(r.employee_id))
+    .slice(0, 50)
+    .map((r) => ({ ...r, employee_name: nameById.get(r.employee_id) ?? "Unknown" }));
+
+  const now = DateTime.now().setZone(CHURCH_TIMEZONE);
+  const to = now.startOf("day");
+  const from = to.minus({ days: DEFAULT_RANGE_DAYS - 1 });
+  const paddedFrom = from.minus({ days: 1 }).startOf("day");
+  const paddedTo = to.plus({ days: 1 }).endOf("day");
+
+  const events = await clockEventRepository.listAllInRange(
+    paddedFrom.toUTC().toISO() as string,
+    paddedTo.toUTC().toISO() as string
+  );
+  const eventsByEmployee = new Map<string, ClockEventRow[]>();
+  for (const event of events) {
+    if (!employeeIdSet.has(event.employee_id)) continue;
+    const list = eventsByEmployee.get(event.employee_id);
+    if (list) {
+      list.push(event);
+    } else {
+      eventsByEmployee.set(event.employee_id, [event]);
+    }
+  }
+
+  const teamStatus = employees
+    .filter((employee) => employee.active)
+    .map((employee) => {
+      const hours = calculateHours(
+        eventsByEmployee.get(employee.id) ?? [],
+        from.toISO() as string,
+        to.toISO() as string
+      );
+      return {
+        employee_id: employee.id,
+        full_name: employee.full_name,
+        totalHours: hours.totalHours,
+        openSession: hours.openSession,
+        hasAnomalies: hours.orphanedSessions.length > 0 || hours.strayClockOuts.length > 0,
+      };
+    });
+
+  return NextResponse.json({
+    scope: session.role,
+    approvedRequests,
+    teamStatus,
+  });
+}

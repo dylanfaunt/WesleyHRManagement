@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { EmployeeRole } from "@/lib/types";
+import { MinistryAreaCheckboxes } from "@/components/admin/MinistryAreaCheckboxes";
+import type { EmployeeRole, MinistryAreaRow } from "@/lib/types";
 
 function parseNames(text: string): string[] {
   return text
@@ -11,12 +12,20 @@ function parseNames(text: string): string[] {
 }
 
 interface BulkEmployeeFormProps {
-  onSubmit: (fullNames: string[], role: EmployeeRole) => Promise<string | null>; // returns an error message, or null on success
+  areas: MinistryAreaRow[];
+  onSubmit: (
+    entries: { full_name: string; pin: string }[],
+    role: EmployeeRole,
+    ministryAreaIds: string[]
+  ) => Promise<string | null>; // returns an error message, or null on success
 }
 
-export function BulkEmployeeForm({ onSubmit }: BulkEmployeeFormProps) {
+export function BulkEmployeeForm({ areas, onSubmit }: BulkEmployeeFormProps) {
   const [text, setText] = useState("");
+  const [namesConfirmed, setNamesConfirmed] = useState(false);
+  const [pins, setPins] = useState<Record<string, string>>({});
   const [role, setRole] = useState<EmployeeRole>("employee");
+  const [ministryAreaIds, setMinistryAreaIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,17 +33,37 @@ export function BulkEmployeeForm({ onSubmit }: BulkEmployeeFormProps) {
   const duplicates = names.filter((name, i) => names.indexOf(name) !== i);
   const uniqueDuplicates = [...new Set(duplicates)];
 
+  function keyFor(name: string, index: number): string {
+    return `${index}:${name}`;
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (names.length === 0) {
-      setError("Add at least one name");
+    if (!namesConfirmed) {
+      if (names.length === 0) {
+        setError("Add at least one name");
+        return;
+      }
+      setNamesConfirmed(true);
+      setError(null);
+      return;
+    }
+
+    const entries = names.map((name, i) => ({
+      full_name: name,
+      pin: (pins[keyFor(name, i)] || "").trim(),
+    }));
+
+    const missingPin = entries.find((entry) => !/^\d{4}$/.test(entry.pin));
+    if (missingPin) {
+      setError(`Enter a 4-digit PIN for every name (missing/invalid for "${missingPin.full_name}")`);
       return;
     }
 
     setSubmitting(true);
     setError(null);
-    const submitError = await onSubmit(names, role);
+    const submitError = await onSubmit(entries, role, ministryAreaIds);
     setSubmitting(false);
 
     if (submitError) setError(submitError);
@@ -48,23 +77,14 @@ export function BulkEmployeeForm({ onSubmit }: BulkEmployeeFormProps) {
         </span>
         <textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setNamesConfirmed(false);
+          }}
           rows={8}
           placeholder={"Jane Doe\nJohn Smith\nMaria Garcia"}
           className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
         />
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-brand-dark">Role (applies to all)</span>
-        <select
-          value={role}
-          onChange={(e) => setRole(e.target.value as EmployeeRole)}
-          className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
-        >
-          <option value="employee">Employee</option>
-          <option value="admin">Admin</option>
-        </select>
       </label>
 
       <p className="text-sm text-brand">
@@ -80,6 +100,56 @@ export function BulkEmployeeForm({ onSubmit }: BulkEmployeeFormProps) {
         </p>
       )}
 
+      {namesConfirmed && (
+        <>
+          <div className="flex flex-col gap-2 rounded-lg border border-brand-muted p-3">
+            <p className="text-sm font-medium text-brand-dark">
+              Enter each person&apos;s PIN (tell them yourself, offline)
+            </p>
+            {names.map((name, i) => {
+              const key = keyFor(name, i);
+              return (
+                <div key={key} className="flex items-center gap-2">
+                  <span className="flex-1 text-sm text-brand-dark">{name}</span>
+                  <input
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="PIN"
+                    value={pins[key] || ""}
+                    onChange={(e) =>
+                      setPins((prev) => ({
+                        ...prev,
+                        [key]: e.target.value.replace(/\D/g, "").slice(0, 4),
+                      }))
+                    }
+                    className="w-20 rounded-lg border border-brand-muted px-2 py-1 text-center text-brand-dark"
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-brand-dark">Role (applies to all)</span>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as EmployeeRole)}
+              className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
+            >
+              <option value="employee">Employee</option>
+              <option value="director">Director</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+
+          <MinistryAreaCheckboxes
+            areas={areas}
+            selectedIds={ministryAreaIds}
+            onChange={setMinistryAreaIds}
+          />
+        </>
+      )}
+
       {error && <p className="text-red-600">{error}</p>}
 
       <button
@@ -89,7 +159,9 @@ export function BulkEmployeeForm({ onSubmit }: BulkEmployeeFormProps) {
       >
         {submitting
           ? "Adding…"
-          : `Add ${names.length || ""} employee${names.length === 1 ? "" : "s"}`.trim()}
+          : namesConfirmed
+            ? `Add ${names.length} employee${names.length === 1 ? "" : "s"}`
+            : "Next: set PINs"}
       </button>
     </form>
   );
