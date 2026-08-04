@@ -19,6 +19,7 @@ const createSchema = z.object({
   role: z.enum(["employee", "admin", "director"]).default("employee"),
   pin: z.string().regex(/^\d{4}$/, "PIN must be exactly 4 digits"),
   ministry_area_ids: z.array(z.string().uuid()).default([]),
+  exempt_from_attendance: z.boolean().default(false),
 });
 
 // Admin assigns the PIN directly at creation — communicated to the
@@ -32,14 +33,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const { full_name, role, pin, ministry_area_ids } = parsed.data;
+  const { full_name, role, pin, ministry_area_ids, exempt_from_attendance } = parsed.data;
 
   if (await isPinTaken(pin)) {
     return NextResponse.json({ error: "That PIN is already in use" }, { status: 409 });
   }
 
   const pinHash = await hashPin(pin);
-  const created = await employeeRepository.createWithPin({ full_name, role, pin_hash: pinHash });
+  const created = await employeeRepository.createWithPin({
+    full_name,
+    role,
+    pin_hash: pinHash,
+    exempt_from_attendance,
+  });
 
   if (ministry_area_ids.length > 0) {
     await ministryAreaRepository.setForEmployee(created.id, ministry_area_ids);

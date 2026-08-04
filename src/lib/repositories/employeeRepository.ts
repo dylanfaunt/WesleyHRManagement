@@ -43,6 +43,7 @@ export async function createWithPin(input: {
   full_name: string;
   role: EmployeeRole;
   pin_hash: string;
+  exempt_from_attendance?: boolean;
 }): Promise<EmployeeRow> {
   const { data, error } = await getSupabaseClient()
     .from("employees")
@@ -138,7 +139,12 @@ export async function updateBalances(
 
 export async function setActiveAndRole(
   employeeId: string,
-  updates: Partial<{ active: boolean; role: EmployeeRole; full_name: string }>
+  updates: Partial<{
+    active: boolean;
+    role: EmployeeRole;
+    full_name: string;
+    exempt_from_attendance: boolean;
+  }>
 ): Promise<void> {
   const { error } = await getSupabaseClient()
     .from("employees")
@@ -195,7 +201,7 @@ export async function findAllForAdmin(
   let query = getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, exempt_from_attendance, created_at, updated_at"
     )
     .order("full_name", { ascending: true });
 
@@ -214,7 +220,7 @@ export async function findByIdForAdmin(
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, exempt_from_attendance, created_at, updated_at"
     )
     .eq("id", id)
     .maybeSingle();

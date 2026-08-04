@@ -26,6 +26,7 @@ const patchSchema = z.object({
   full_name: z.string().trim().min(1).optional(),
   role: z.enum(["employee", "admin", "director"]).optional(),
   active: z.boolean().optional(),
+  exempt_from_attendance: z.boolean().optional(),
   personal_balance_days: z.number().optional(),
   sick_balance_days: z.number().optional(),
   late_clock_in_count: z.number().int().min(0).optional(),
@@ -57,6 +58,7 @@ export async function PATCH(
     full_name,
     role,
     active,
+    exempt_from_attendance,
     personal_balance_days,
     sick_balance_days,
     late_clock_in_count,
@@ -75,8 +77,18 @@ export async function PATCH(
     await employeeRepository.resetPin(id);
   }
 
-  if (full_name !== undefined || role !== undefined || active !== undefined) {
-    await employeeRepository.setActiveAndRole(id, { full_name, role, active });
+  if (
+    full_name !== undefined ||
+    role !== undefined ||
+    active !== undefined ||
+    exempt_from_attendance !== undefined
+  ) {
+    await employeeRepository.setActiveAndRole(id, {
+      full_name,
+      role,
+      active,
+      exempt_from_attendance,
+    });
   }
 
   const balanceUpdates: Partial<{

@@ -5,6 +5,7 @@ import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import * as workScheduleRepository from "@/lib/repositories/workScheduleRepository";
 import * as calendarExceptionRepository from "@/lib/repositories/calendarExceptionRepository";
 import { CHURCH_TIMEZONE } from "@/lib/hours/calculate";
+import type { EmployeeRow } from "@/lib/types";
 
 export interface LateCheckResult {
   isLate: boolean;
@@ -22,9 +23,12 @@ const NOT_LATE: LateCheckResult = { isLate: false, shouldAlertAdmins: false };
  * clocking back in after a lunch break, for example, doesn't re-check.
  */
 export async function checkAndRecordLateArrival(
-  employeeId: string,
+  employee: EmployeeRow,
   occurredAtIso: string
 ): Promise<LateCheckResult> {
+  if (employee.exempt_from_attendance) return NOT_LATE;
+
+  const employeeId = employee.id;
   const occurredAt = DateTime.fromISO(occurredAtIso, { zone: CHURCH_TIMEZONE });
   const startOfDay = occurredAt.startOf("day");
 

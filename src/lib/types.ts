@@ -17,6 +17,7 @@ export interface EmployeeRow {
   late_clock_in_count: number;
   late_alert_threshold_reached: number;
   no_show_count: number;
+  exempt_from_attendance: boolean;
   created_at: string;
   updated_at: string;
 }

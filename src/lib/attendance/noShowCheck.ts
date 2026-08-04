@@ -36,6 +36,8 @@ export async function runNoShowCheck(): Promise<number> {
   let flagged = 0;
 
   for (const employee of employees) {
+    if (employee.exempt_from_attendance) continue;
+
     const clockedInToday = await clockEventRepository.existsForEmployeeInRange(
       employee.id,
       startOfDay,

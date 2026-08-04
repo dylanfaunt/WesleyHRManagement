@@ -13,6 +13,7 @@ export default function NewEmployeePage() {
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<EmployeeRole>("employee");
   const [pin, setPin] = useState("");
+  const [exemptFromAttendance, setExemptFromAttendance] = useState(false);
   const [ministryAreaIds, setMinistryAreaIds] = useState<string[]>([]);
   const [areas, setAreas] = useState<MinistryAreaRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +49,7 @@ export default function NewEmployeePage() {
         role,
         pin,
         ministry_area_ids: ministryAreaIds,
+        exempt_from_attendance: exemptFromAttendance,
       }),
     });
 
@@ -149,6 +151,17 @@ export default function NewEmployeePage() {
             selectedIds={ministryAreaIds}
             onChange={setMinistryAreaIds}
           />
+
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={exemptFromAttendance}
+              onChange={(e) => setExemptFromAttendance(e.target.checked)}
+            />
+            <span className="text-sm text-brand-dark">
+              Shared/generic account (exempt from no-show and late-arrival tracking)
+            </span>
+          </label>
 
           {error && <p className="text-red-600">{error}</p>}
 

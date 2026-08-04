@@ -10,6 +10,7 @@ export interface EmployeeInfoUpdate {
   full_name: string;
   role: EmployeeRole;
   active: boolean;
+  exempt_from_attendance: boolean;
   personal_balance_days: number;
   sick_balance_days: number;
   late_clock_in_count: number;
@@ -35,6 +36,9 @@ export function EmployeeInfoForm({
   const [fullName, setFullName] = useState(employee.full_name);
   const [role, setRole] = useState<EmployeeRole>(employee.role);
   const [active, setActive] = useState(employee.active);
+  const [exemptFromAttendance, setExemptFromAttendance] = useState(
+    employee.exempt_from_attendance
+  );
   const [personalBalance, setPersonalBalance] = useState(String(employee.personal_balance_days));
   const [sickBalance, setSickBalance] = useState(String(employee.sick_balance_days));
   const [lateCount, setLateCount] = useState(String(employee.late_clock_in_count));
@@ -52,6 +56,7 @@ export function EmployeeInfoForm({
       full_name: fullName.trim(),
       role,
       active,
+      exempt_from_attendance: exemptFromAttendance,
       personal_balance_days: Number(personalBalance) || 0,
       sick_balance_days: Number(sickBalance) || 0,
       late_clock_in_count: Number(lateCount) || 0,
@@ -117,6 +122,17 @@ export function EmployeeInfoForm({
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
         <span className="text-sm text-brand-dark">Active</span>
+      </label>
+
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={exemptFromAttendance}
+          onChange={(e) => setExemptFromAttendance(e.target.checked)}
+        />
+        <span className="text-sm text-brand-dark">
+          Shared/generic account (exempt from no-show and late-arrival tracking)
+        </span>
       </label>
 
       <MinistryAreaCheckboxes areas={areas} selectedIds={ministryAreaIds} onChange={setMinistryAreaIds} />

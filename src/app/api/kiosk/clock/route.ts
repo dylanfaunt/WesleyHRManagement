@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     await employeeRepository.clearReminderFlag(employee.id);
 
     const { shouldAlertAdmins, count } = await checkAndRecordLateArrival(
-      employee.id,
+      employee,
       event.occurred_at
     );
     if (shouldAlertAdmins) {
