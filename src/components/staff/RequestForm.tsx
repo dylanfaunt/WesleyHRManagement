@@ -103,7 +103,7 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
       </label>
 
       {isPersonal && (
-        <p className="text-sm text-brand">
+        <p className="text-sm text-red-600">
           Personal days require 48 hours notice — earliest available date is{" "}
           {earliestPersonalDayDate()}.
         </p>
