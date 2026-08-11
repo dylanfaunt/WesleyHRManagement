@@ -1,11 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { DateTime } from "luxon";
 import { requireSession } from "@/lib/auth/guard";
 import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import { notifyAdmins } from "@/lib/push/notify";
+import { CHURCH_TIMEZONE } from "@/lib/hours/calculate";
 
 const TYPE_LABEL = { personal: "personal day", sick: "sick day" } as const;
+
+// Personal days require 48 hours notice (sick days can be taken day-of).
+const PERSONAL_DAY_MIN_NOTICE_DAYS = 2;
+
+function earliestPersonalDayDate(): string {
+  return DateTime.now()
+    .setZone(CHURCH_TIMEZONE)
+    .plus({ days: PERSONAL_DAY_MIN_NOTICE_DAYS })
+    .toISODate() as string;
+}
 
 const bodySchema = z
   .object({
@@ -26,6 +38,15 @@ export async function POST(request: NextRequest) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  if (parsed.data.type === "personal" && parsed.data.start_date < earliestPersonalDayDate()) {
+    return NextResponse.json(
+      {
+        error: `Personal days require 48 hours notice — the earliest available date is ${earliestPersonalDayDate()}`,
+      },
+      { status: 400 }
+    );
   }
 
   const created = await timeOffRequestRepository.create({
