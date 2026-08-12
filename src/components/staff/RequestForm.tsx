@@ -102,6 +102,13 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
         </select>
       </label>
 
+      {isPersonal && (
+        <p className="text-sm text-brand">
+          Personal days require 48 hours notice — earliest available date is{" "}
+          {earliestPersonalDayDate()}.
+        </p>
+      )}
+
       <div className="flex gap-3">
         <label className="flex flex-1 flex-col gap-1">
           <span className="text-sm font-medium text-brand-dark">Start date</span>
@@ -123,13 +130,6 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
           />
         </label>
       </div>
-
-      {isPersonal && startDate && startDate < earliestPersonalDayDate() && (
-        <p className="text-sm text-red-600">
-          Personal days require 48 hours notice — earliest available date is{" "}
-          {earliestPersonalDayDate()}.
-        </p>
-      )}
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-brand-dark">Notes (optional)</span>
