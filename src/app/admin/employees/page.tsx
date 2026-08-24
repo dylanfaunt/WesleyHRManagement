@@ -49,6 +49,15 @@ export default function AdminEmployeesPage() {
       </div>
       <p className="text-sm text-brand">Select an employee to edit their info or clock history.</p>
 
+      {/* Raw file download from an API route, not a page — next/link isn't appropriate here. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a
+        href="/api/employees/export"
+        className="rounded-lg border border-brand-muted px-4 py-3 text-center font-medium text-brand-dark"
+      >
+        Export CSV (everyone&apos;s stats)
+      </a>
+
       <label className="flex items-center gap-2 text-sm text-brand-dark">
         <input
           type="checkbox"

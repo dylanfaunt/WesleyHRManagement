@@ -8,6 +8,7 @@ interface SemesterResetPanelProps {
     personalDays: boolean;
     sickDays: boolean;
     noShowCounts: boolean;
+    missedClockOutCounts: boolean;
   }) => Promise<void>;
 }
 
@@ -16,9 +17,11 @@ export function SemesterResetPanel({ onReset }: SemesterResetPanelProps) {
   const [personalDays, setPersonalDays] = useState(false);
   const [sickDays, setSickDays] = useState(false);
   const [noShowCounts, setNoShowCounts] = useState(false);
+  const [missedClockOutCounts, setMissedClockOutCounts] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  const nothingSelected = !lateCounts && !personalDays && !sickDays && !noShowCounts;
+  const nothingSelected =
+    !lateCounts && !personalDays && !sickDays && !noShowCounts && !missedClockOutCounts;
 
   async function handleReset() {
     const items = [
@@ -26,6 +29,7 @@ export function SemesterResetPanel({ onReset }: SemesterResetPanelProps) {
       personalDays && "personal day balances (back to 4)",
       sickDays && "sick day balances (back to 6)",
       noShowCounts && "no-show counts",
+      missedClockOutCounts && "missed clock-out counts",
     ].filter(Boolean);
 
     const confirmed = window.confirm(
@@ -34,12 +38,13 @@ export function SemesterResetPanel({ onReset }: SemesterResetPanelProps) {
     if (!confirmed) return;
 
     setResetting(true);
-    await onReset({ lateCounts, personalDays, sickDays, noShowCounts });
+    await onReset({ lateCounts, personalDays, sickDays, noShowCounts, missedClockOutCounts });
     setResetting(false);
     setLateCounts(false);
     setPersonalDays(false);
     setSickDays(false);
     setNoShowCounts(false);
+    setMissedClockOutCounts(false);
     window.alert("Reset complete.");
   }
 
@@ -65,6 +70,14 @@ export function SemesterResetPanel({ onReset }: SemesterResetPanelProps) {
           onChange={(e) => setNoShowCounts(e.target.checked)}
         />
         Reset no-show counts
+      </label>
+      <label className="flex items-center gap-2 text-sm text-brand-dark">
+        <input
+          type="checkbox"
+          checked={missedClockOutCounts}
+          onChange={(e) => setMissedClockOutCounts(e.target.checked)}
+        />
+        Reset missed clock-out counts
       </label>
       <label className="flex items-center gap-2 text-sm text-brand-dark">
         <input

@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth/guard";
+import { requireSession } from "@/lib/auth/guard";
 import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import { notifyEmployee, notifyDirectorsForEmployee } from "@/lib/push/notify";
 
-const TYPE_LABEL = { personal: "personal day", sick: "sick day" } as const;
+const TYPE_LABEL = {
+  personal: "personal day",
+  sick: "sick day",
+  late_arrival: "late arrival",
+} as const;
 
 const bodySchema = z.object({
   decision: z.enum(["approved", "denied"]),
@@ -15,13 +19,29 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await requireAdmin();
+  const session = await requireSession();
   if (!session.ok) return session.response;
 
   const { id } = await params;
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const target = await timeOffRequestRepository.findById(id);
+  if (!target) {
+    return NextResponse.json({ error: "Request not found" }, { status: 404 });
+  }
+
+  // Late-arrival decisions: admins, or directors flagged as a Lead Director
+  // (org-wide, not just their own ministry area). Everything else: admins only.
+  let authorized = session.role === "admin";
+  if (!authorized && target.type === "late_arrival" && session.role === "director") {
+    const decider = await employeeRepository.findById(session.employeeId);
+    authorized = decider?.is_lead_director ?? false;
+  }
+  if (!authorized) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {

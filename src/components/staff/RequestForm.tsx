@@ -10,6 +10,7 @@ export interface RequestFormValues {
   start_date: string;
   end_date: string;
   notes?: string;
+  arrival_time?: string;
 }
 
 interface RequestFormProps {
@@ -20,6 +21,7 @@ interface RequestFormProps {
 const TYPE_OPTIONS: { value: TimeOffType; label: string }[] = [
   { value: "personal", label: "Personal day" },
   { value: "sick", label: "Sick" },
+  { value: "late_arrival", label: "Late arrival" },
 ];
 
 const PERSONAL_DAY_MIN_NOTICE_DAYS = 2; // 48 hours, in calendar days
@@ -32,6 +34,7 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
   const [type, setType] = useState<TimeOffType>("personal");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [arrivalTime, setArrivalTime] = useState("");
   const [notes, setNotes] = useState("");
   const [rescheduledDiscipleship, setRescheduledDiscipleship] = useState(false);
   const [notifiedDirector, setNotifiedDirector] = useState(false);
@@ -46,18 +49,21 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
   }
 
   const isPersonal = type === "personal";
+  const isLateArrival = type === "late_arrival";
   const requiresDirectorCheck = isPersonal && role === "employee";
   const confirmationsComplete =
     !isPersonal || (rescheduledDiscipleship && (!requiresDirectorCheck || notifiedDirector));
+  const lateArrivalFieldsComplete = !isLateArrival || (arrivalTime !== "" && notes.trim() !== "");
+  const canSubmit = confirmationsComplete && lateArrivalFieldsComplete;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!startDate || !endDate) {
-      setError("Please choose both a start and end date");
+    if (!startDate || (!isLateArrival && !endDate)) {
+      setError(isLateArrival ? "Please choose a date" : "Please choose both a start and end date");
       return;
     }
-    if (endDate < startDate) {
+    if (!isLateArrival && endDate < startDate) {
       setError("End date must be on or after the start date");
       return;
     }
@@ -71,14 +77,19 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
       setError("Please check the box(es) above to confirm before submitting");
       return;
     }
+    if (isLateArrival && !lateArrivalFieldsComplete) {
+      setError("Please provide your time of arrival and an explanation before submitting");
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
     const submitError = await onSubmit({
       type,
       start_date: startDate,
-      end_date: endDate,
+      end_date: isLateArrival ? startDate : endDate,
       notes: notes.trim() || undefined,
+      arrival_time: isLateArrival ? arrivalTime : undefined,
     });
     setSubmitting(false);
 
@@ -109,30 +120,61 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
         </p>
       )}
 
-      <div className="flex gap-3">
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="text-sm font-medium text-brand-dark">Start date</span>
-          <input
-            type="date"
-            value={startDate}
-            min={isPersonal ? earliestPersonalDayDate() : undefined}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
-          />
-        </label>
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="text-sm font-medium text-brand-dark">End date</span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
-          />
-        </label>
-      </div>
+      {isLateArrival && (
+        <p className="text-sm text-brand">
+          No limit on late-arrival requests — just let us know when you&apos;ll arrive and why.
+        </p>
+      )}
+
+      {isLateArrival ? (
+        <div className="flex gap-3">
+          <label className="flex flex-1 flex-col gap-1">
+            <span className="text-sm font-medium text-brand-dark">Date</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
+            />
+          </label>
+          <label className="flex flex-1 flex-col gap-1">
+            <span className="text-sm font-medium text-brand-dark">Time of arrival</span>
+            <input
+              type="time"
+              value={arrivalTime}
+              onChange={(e) => setArrivalTime(e.target.value)}
+              className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
+            />
+          </label>
+        </div>
+      ) : (
+        <div className="flex gap-3">
+          <label className="flex flex-1 flex-col gap-1">
+            <span className="text-sm font-medium text-brand-dark">Start date</span>
+            <input
+              type="date"
+              value={startDate}
+              min={isPersonal ? earliestPersonalDayDate() : undefined}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
+            />
+          </label>
+          <label className="flex flex-1 flex-col gap-1">
+            <span className="text-sm font-medium text-brand-dark">End date</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
+            />
+          </label>
+        </div>
+      )}
 
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-brand-dark">Notes (optional)</span>
+        <span className="text-sm font-medium text-brand-dark">
+          {isLateArrival ? "Explanation (required)" : "Notes (optional)"}
+        </span>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -173,7 +215,7 @@ export function RequestForm({ role, onSubmit }: RequestFormProps) {
 
       <button
         type="submit"
-        disabled={submitting || !confirmationsComplete}
+        disabled={submitting || !canSubmit}
         className="rounded-lg bg-brand-dark px-4 py-3 font-medium text-white disabled:opacity-50"
       >
         {submitting ? "Submitting…" : "Submit request"}

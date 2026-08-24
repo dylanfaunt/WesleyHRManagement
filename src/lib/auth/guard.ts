@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken, type SessionPayload } from "@/lib/auth/session";
+import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import type { EmployeeRole } from "@/lib/types";
 
 type SessionResult =
@@ -41,4 +42,22 @@ export async function requireAdmin(): Promise<SessionResult> {
   }
 
   return result;
+}
+
+/** Admins, or directors flagged as a Lead Director — used for late-arrival request decisions. */
+export async function requireAdminOrLeadDirector(): Promise<SessionResult> {
+  const result = await requireSession();
+  if (!result.ok) return result;
+
+  if (result.role === "admin") return result;
+
+  if (result.role === "director") {
+    const employee = await employeeRepository.findById(result.employeeId);
+    if (employee?.is_lead_director) return result;
+  }
+
+  return {
+    ok: false,
+    response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
+  };
 }

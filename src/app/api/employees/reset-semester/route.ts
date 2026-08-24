@@ -9,9 +9,15 @@ const bodySchema = z
     personalDays: z.boolean().default(false),
     sickDays: z.boolean().default(false),
     noShowCounts: z.boolean().default(false),
+    missedClockOutCounts: z.boolean().default(false),
   })
   .refine(
-    (body) => body.lateCounts || body.personalDays || body.sickDays || body.noShowCounts,
+    (body) =>
+      body.lateCounts ||
+      body.personalDays ||
+      body.sickDays ||
+      body.noShowCounts ||
+      body.missedClockOutCounts,
     { message: "Select at least one thing to reset" }
   );
 
@@ -27,12 +33,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const { lateCounts, personalDays, sickDays, noShowCounts } = parsed.data;
+  const { lateCounts, personalDays, sickDays, noShowCounts, missedClockOutCounts } = parsed.data;
 
   if (lateCounts) await employeeRepository.resetAllLateCounts();
   if (personalDays) await employeeRepository.resetAllPersonalBalances();
   if (sickDays) await employeeRepository.resetAllSickBalances();
   if (noShowCounts) await employeeRepository.resetAllNoShowCounts();
+  if (missedClockOutCounts) await employeeRepository.resetAllMissedClockOutCounts();
 
   return new NextResponse(null, { status: 204 });
 }

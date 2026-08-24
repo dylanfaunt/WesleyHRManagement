@@ -7,9 +7,13 @@ import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import { notifyAdmins } from "@/lib/push/notify";
 import { CHURCH_TIMEZONE } from "@/lib/hours/calculate";
 
-const TYPE_LABEL = { personal: "personal day", sick: "sick day" } as const;
+const TYPE_LABEL = {
+  personal: "personal day",
+  sick: "sick day",
+  late_arrival: "late arrival",
+} as const;
 
-// Personal days require 48 hours notice (sick days can be taken day-of).
+// Personal days require 48 hours notice (sick days and late arrivals can be taken/reported day-of).
 const PERSONAL_DAY_MIN_NOTICE_DAYS = 2;
 
 function earliestPersonalDayDate(): string {
@@ -21,14 +25,30 @@ function earliestPersonalDayDate(): string {
 
 const bodySchema = z
   .object({
-    type: z.enum(["personal", "sick"]),
+    type: z.enum(["personal", "sick", "late_arrival"]),
     start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     notes: z.string().max(1000).optional(),
+    arrival_time: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(),
   })
   .refine((body) => body.end_date >= body.start_date, {
     message: "end_date must be on or after start_date",
     path: ["end_date"],
+  })
+  .refine((body) => body.type !== "late_arrival" || body.start_date === body.end_date, {
+    message: "Late-arrival requests must be for a single day",
+    path: ["end_date"],
+  })
+  .refine((body) => body.type !== "late_arrival" || !!body.arrival_time, {
+    message: "Time of arrival is required for a late-arrival request",
+    path: ["arrival_time"],
+  })
+  .refine((body) => body.type !== "late_arrival" || !!body.notes?.trim(), {
+    message: "An explanation is required for a late-arrival request",
+    path: ["notes"],
   });
 
 export async function POST(request: NextRequest) {
@@ -55,9 +75,13 @@ export async function POST(request: NextRequest) {
   });
 
   const employee = await employeeRepository.findById(session.employeeId);
+  const dateRange =
+    created.type === "late_arrival"
+      ? `${created.start_date}${created.arrival_time ? ` at ${created.arrival_time.slice(0, 5)}` : ""}`
+      : `${created.start_date} – ${created.end_date}`;
   await notifyAdmins({
     title: "New time-off request",
-    body: `${employee?.full_name ?? "An employee"} requested ${TYPE_LABEL[created.type]} (${created.start_date} – ${created.end_date})`,
+    body: `${employee?.full_name ?? "An employee"} requested ${TYPE_LABEL[created.type]} (${dateRange})`,
     url: "/admin/requests",
   });
 

@@ -22,9 +22,13 @@ export async function GET() {
   }
 
   let scopedEmployeeIds: Set<string> | null = null;
+  let isLeadDirector = session.role === "admin";
   if (session.role === "director") {
     const areaIds = await ministryAreaRepository.findAreaIdsForEmployee(session.employeeId);
     scopedEmployeeIds = new Set(await ministryAreaRepository.findEmployeeIdsForAreas(areaIds));
+
+    const self = await employeeRepository.findById(session.employeeId);
+    isLeadDirector = self?.is_lead_director ?? false;
   }
 
   const allEmployees = await employeeRepository.findAllForAdmin();
@@ -78,9 +82,29 @@ export async function GET() {
       };
     });
 
+  let pendingLateArrivalRequests: ReturnType<typeof toNamedRequest>[] = [];
+  if (isLeadDirector) {
+    const pending = (await timeOffRequestRepository.findAll("pending")).filter(
+      (r) => r.type === "late_arrival"
+    );
+    const requesterIds = [...new Set(pending.map((r) => r.employee_id))];
+    const requesters = await employeeRepository.findByIds(requesterIds);
+    const requesterNameById = new Map(requesters.map((e) => [e.id, e.full_name]));
+    pendingLateArrivalRequests = pending.map((r) => toNamedRequest(r, requesterNameById));
+  }
+
   return NextResponse.json({
     scope: session.role,
+    isLeadDirector,
     approvedRequests,
+    pendingLateArrivalRequests,
     teamStatus,
   });
+}
+
+function toNamedRequest(
+  request: Awaited<ReturnType<typeof timeOffRequestRepository.findAll>>[number],
+  nameById: Map<string, string>
+) {
+  return { ...request, employee_name: nameById.get(request.employee_id) ?? "Unknown" };
 }

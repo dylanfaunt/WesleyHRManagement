@@ -5,6 +5,7 @@ import Link from "next/link";
 
 export default function AdminHomePage() {
   const [unresolvedCount, setUnresolvedCount] = useState<number | null>(null);
+  const [missedClockOutCount, setMissedClockOutCount] = useState<number | null>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -14,6 +15,15 @@ export default function AdminHomePage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!ignore && data) setUnresolvedCount(data.flags.length);
+      })
+      .catch(() => {
+        // Non-critical banner — fail silently rather than blocking the page.
+      });
+
+    fetch("/api/missed-clock-outs")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!ignore && data) setMissedClockOutCount(data.flags.length);
       })
       .catch(() => {
         // Non-critical banner — fail silently rather than blocking the page.
@@ -59,6 +69,15 @@ export default function AdminHomePage() {
         </Link>
       )}
 
+      {missedClockOutCount !== null && missedClockOutCount > 0 && (
+        <Link
+          href="/admin/missed-clock-outs"
+          className="rounded-lg bg-red-50 px-4 py-3 font-medium text-red-800"
+        >
+          {`${missedClockOutCount} unresolved missed clock-out${missedClockOutCount === 1 ? "" : "s"} — review →`}
+        </Link>
+      )}
+
       <div className="flex flex-col gap-3">
         <Link
           href="/admin/requests"
@@ -77,6 +96,12 @@ export default function AdminHomePage() {
           className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
         >
           No-shows
+        </Link>
+        <Link
+          href="/admin/missed-clock-outs"
+          className="rounded-lg border border-brand-muted px-4 py-4 text-center font-medium text-brand-dark"
+        >
+          Missed clock-outs
         </Link>
         <Link
           href="/admin/employees"

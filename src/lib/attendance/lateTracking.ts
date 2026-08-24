@@ -4,6 +4,7 @@ import * as clockEventRepository from "@/lib/repositories/clockEventRepository";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import * as workScheduleRepository from "@/lib/repositories/workScheduleRepository";
 import * as calendarExceptionRepository from "@/lib/repositories/calendarExceptionRepository";
+import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
 import { CHURCH_TIMEZONE } from "@/lib/hours/calculate";
 import type { EmployeeRow } from "@/lib/types";
 
@@ -52,6 +53,16 @@ export async function checkAndRecordLateArrival(
   const threshold = startOfDay.set({ hour, minute, second: second || 0 });
 
   if (occurredAt <= threshold) return NOT_LATE;
+
+  // An already-approved late-arrival request for this date excuses the ding.
+  // Only catches requests approved before this clock-in — one approved
+  // afterward needs a manual count adjustment by an admin.
+  const excused = await timeOffRequestRepository.hasApprovedRequestCoveringDate(
+    employeeId,
+    dateStr,
+    "late_arrival"
+  );
+  if (excused) return NOT_LATE;
 
   const { count, shouldAlert } = await employeeRepository.incrementLateCount(employeeId);
   return { isLate: true, shouldAlertAdmins: shouldAlert, count };

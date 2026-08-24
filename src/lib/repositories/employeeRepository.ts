@@ -2,7 +2,10 @@ import "server-only";
 import { getSupabaseClient } from "@/lib/supabase";
 import type { EmployeeListItem, EmployeeRole, EmployeeRow, TimeOffType } from "@/lib/types";
 
-const BALANCE_COLUMN_BY_TYPE: Record<TimeOffType, keyof EmployeeRow> = {
+// late_arrival has no balance/budget — only personal and sick are tracked.
+type BalanceTimeOffType = Extract<TimeOffType, "personal" | "sick">;
+
+const BALANCE_COLUMN_BY_TYPE: Record<BalanceTimeOffType, keyof EmployeeRow> = {
   personal: "personal_balance_days",
   sick: "sick_balance_days",
 };
@@ -144,6 +147,7 @@ export async function setActiveAndRole(
     role: EmployeeRole;
     full_name: string;
     exempt_from_attendance: boolean;
+    is_lead_director: boolean;
   }>
 ): Promise<void> {
   const { error } = await getSupabaseClient()
@@ -201,7 +205,7 @@ export async function findAllForAdmin(
   let query = getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, exempt_from_attendance, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, missed_clock_out_count, exempt_from_attendance, is_lead_director, created_at, updated_at"
     )
     .order("full_name", { ascending: true });
 
@@ -220,7 +224,7 @@ export async function findByIdForAdmin(
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select(
-      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, exempt_from_attendance, created_at, updated_at"
+      "id, full_name, role, active, personal_balance_days, sick_balance_days, failed_pin_attempts, pin_locked_until, last_reminder_sent_at, late_clock_in_count, late_alert_threshold_reached, no_show_count, missed_clock_out_count, exempt_from_attendance, is_lead_director, created_at, updated_at"
     )
     .eq("id", id)
     .maybeSingle();
@@ -232,7 +236,7 @@ export async function findByIdForAdmin(
 /** Read-then-write balance decrement. Approvals are low-frequency/admin-driven, so this is fine without a DB-level transaction. */
 export async function decrementBalance(
   employeeId: string,
-  type: TimeOffType,
+  type: BalanceTimeOffType,
   days: number
 ): Promise<void> {
   const employee = await findById(employeeId);
@@ -363,6 +367,36 @@ export async function resetAllNoShowCounts(): Promise<void> {
   const { error } = await getSupabaseClient()
     .from("employees")
     .update({ no_show_count: 0 })
+    .not("id", "is", null);
+
+  if (error) throw error;
+}
+
+export async function incrementMissedClockOutCount(employeeId: string): Promise<void> {
+  const employee = await findById(employeeId);
+  if (!employee) throw new Error("Employee not found");
+
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ missed_clock_out_count: employee.missed_clock_out_count + 1 })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
+export async function setMissedClockOutCount(employeeId: string, count: number): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ missed_clock_out_count: count })
+    .eq("id", employeeId);
+
+  if (error) throw error;
+}
+
+export async function resetAllMissedClockOutCounts(): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from("employees")
+    .update({ missed_clock_out_count: 0 })
     .not("id", "is", null);
 
   if (error) throw error;

@@ -3,6 +3,7 @@ import type { TimeOffRequestRow } from "@/lib/types";
 const TYPE_LABEL: Record<TimeOffRequestRow["type"], string> = {
   personal: "Personal",
   sick: "Sick",
+  late_arrival: "Late arrival",
 };
 
 const STATUS_STYLE: Record<TimeOffRequestRow["status"], string> = {
@@ -36,7 +37,9 @@ export function RequestList({ requests }: { requests: TimeOffRequestRow[] }) {
             </span>
           </div>
           <p className="text-sm text-brand-dark">
-            {formatDate(r.start_date)} – {formatDate(r.end_date)}
+            {r.type === "late_arrival"
+              ? `${formatDate(r.start_date)}${r.arrival_time ? ` at ${r.arrival_time.slice(0, 5)}` : ""}`
+              : `${formatDate(r.start_date)} – ${formatDate(r.end_date)}`}
           </p>
           {r.notes && <p className="mt-1 text-sm text-brand">{r.notes}</p>}
         </div>

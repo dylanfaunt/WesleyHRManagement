@@ -11,10 +11,12 @@ export interface EmployeeInfoUpdate {
   role: EmployeeRole;
   active: boolean;
   exempt_from_attendance: boolean;
+  is_lead_director: boolean;
   personal_balance_days: number;
   sick_balance_days: number;
   late_clock_in_count: number;
   no_show_count: number;
+  missed_clock_out_count: number;
   ministry_area_ids: string[];
 }
 
@@ -39,10 +41,14 @@ export function EmployeeInfoForm({
   const [exemptFromAttendance, setExemptFromAttendance] = useState(
     employee.exempt_from_attendance
   );
+  const [isLeadDirector, setIsLeadDirector] = useState(employee.is_lead_director);
   const [personalBalance, setPersonalBalance] = useState(String(employee.personal_balance_days));
   const [sickBalance, setSickBalance] = useState(String(employee.sick_balance_days));
   const [lateCount, setLateCount] = useState(String(employee.late_clock_in_count));
   const [noShowCount, setNoShowCount] = useState(String(employee.no_show_count));
+  const [missedClockOutCount, setMissedClockOutCount] = useState(
+    String(employee.missed_clock_out_count)
+  );
   const [ministryAreaIds, setMinistryAreaIds] = useState<string[]>(employee.ministry_area_ids);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -57,10 +63,12 @@ export function EmployeeInfoForm({
       role,
       active,
       exempt_from_attendance: exemptFromAttendance,
+      is_lead_director: isLeadDirector,
       personal_balance_days: Number(personalBalance) || 0,
       sick_balance_days: Number(sickBalance) || 0,
       late_clock_in_count: Number(lateCount) || 0,
       no_show_count: Number(noShowCount) || 0,
+      missed_clock_out_count: Number(missedClockOutCount) || 0,
       ministry_area_ids: ministryAreaIds,
     });
     setSaving(false);
@@ -135,6 +143,19 @@ export function EmployeeInfoForm({
         </span>
       </label>
 
+      {role === "director" && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={isLeadDirector}
+            onChange={(e) => setIsLeadDirector(e.target.checked)}
+          />
+          <span className="text-sm text-brand-dark">
+            Lead Director (can also approve/deny late-arrival requests from anyone, org-wide)
+          </span>
+        </label>
+      )}
+
       <MinistryAreaCheckboxes areas={areas} selectedIds={ministryAreaIds} onChange={setMinistryAreaIds} />
 
       <div className="grid grid-cols-2 gap-2">
@@ -187,6 +208,18 @@ export function EmployeeInfoForm({
           min="0"
           value={noShowCount}
           onChange={(e) => setNoShowCount(e.target.value)}
+          className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
+        />
+      </label>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-sm text-brand-dark">Missed clock-outs this semester</span>
+        <input
+          type="number"
+          step="1"
+          min="0"
+          value={missedClockOutCount}
+          onChange={(e) => setMissedClockOutCount(e.target.value)}
           className="rounded-lg border border-brand-muted px-3 py-2 text-brand-dark"
         />
       </label>

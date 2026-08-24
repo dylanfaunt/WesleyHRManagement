@@ -8,6 +8,7 @@ export type AdminTimeOffRequest = TimeOffRequestRow & { employee_name: string };
 const TYPE_LABEL: Record<TimeOffRequestRow["type"], string> = {
   personal: "Personal",
   sick: "Sick",
+  late_arrival: "Late arrival",
 };
 
 function formatDate(dateStr: string): string {
@@ -44,7 +45,9 @@ export function ApprovalQueue({ requests, onDecide }: ApprovalQueueProps) {
             <span className="text-sm text-brand-dark">{TYPE_LABEL[r.type]}</span>
           </div>
           <p className="text-sm text-brand-dark">
-            {formatDate(r.start_date)} – {formatDate(r.end_date)}
+            {r.type === "late_arrival"
+              ? `${formatDate(r.start_date)}${r.arrival_time ? ` at ${r.arrival_time.slice(0, 5)}` : ""}`
+              : `${formatDate(r.start_date)} – ${formatDate(r.end_date)}`}
           </p>
           {r.notes && <p className="mt-1 text-sm text-brand">{r.notes}</p>}
 

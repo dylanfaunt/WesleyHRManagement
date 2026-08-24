@@ -27,10 +27,12 @@ const patchSchema = z.object({
   role: z.enum(["employee", "admin", "director"]).optional(),
   active: z.boolean().optional(),
   exempt_from_attendance: z.boolean().optional(),
+  is_lead_director: z.boolean().optional(),
   personal_balance_days: z.number().optional(),
   sick_balance_days: z.number().optional(),
   late_clock_in_count: z.number().int().min(0).optional(),
   no_show_count: z.number().int().min(0).optional(),
+  missed_clock_out_count: z.number().int().min(0).optional(),
   ministry_area_ids: z.array(z.string().uuid()).optional(),
   newPin: z.string().regex(/^\d{4}$/, "PIN must be exactly 4 digits").optional(),
   resetPin: z.literal(true).optional(),
@@ -59,10 +61,12 @@ export async function PATCH(
     role,
     active,
     exempt_from_attendance,
+    is_lead_director,
     personal_balance_days,
     sick_balance_days,
     late_clock_in_count,
     no_show_count,
+    missed_clock_out_count,
     ministry_area_ids,
     newPin,
     resetPin,
@@ -81,13 +85,15 @@ export async function PATCH(
     full_name !== undefined ||
     role !== undefined ||
     active !== undefined ||
-    exempt_from_attendance !== undefined
+    exempt_from_attendance !== undefined ||
+    is_lead_director !== undefined
   ) {
     await employeeRepository.setActiveAndRole(id, {
       full_name,
       role,
       active,
       exempt_from_attendance,
+      is_lead_director,
     });
   }
 
@@ -107,6 +113,10 @@ export async function PATCH(
 
   if (no_show_count !== undefined) {
     await employeeRepository.setNoShowCount(id, no_show_count);
+  }
+
+  if (missed_clock_out_count !== undefined) {
+    await employeeRepository.setMissedClockOutCount(id, missed_clock_out_count);
   }
 
   if (ministry_area_ids !== undefined) {

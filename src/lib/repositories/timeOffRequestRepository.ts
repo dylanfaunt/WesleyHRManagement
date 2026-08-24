@@ -15,6 +15,7 @@ export async function create(input: {
   start_date: string;
   end_date: string;
   notes?: string;
+  arrival_time?: string;
 }): Promise<TimeOffRequestRow> {
   const { data, error } = await getSupabaseClient()
     .from("time_off_requests")
@@ -24,6 +25,7 @@ export async function create(input: {
       start_date: input.start_date,
       end_date: input.end_date,
       notes: input.notes ?? null,
+      arrival_time: input.arrival_time ?? null,
     })
     .select("*")
     .single();
@@ -75,16 +77,20 @@ export async function findById(id: string): Promise<TimeOffRequestRow | null> {
 
 export async function hasApprovedRequestCoveringDate(
   employeeId: string,
-  date: string
+  date: string,
+  type?: TimeOffType
 ): Promise<boolean> {
-  const { data, error } = await getSupabaseClient()
+  let query = getSupabaseClient()
     .from("time_off_requests")
     .select("id")
     .eq("employee_id", employeeId)
     .eq("status", "approved")
     .lte("start_date", date)
-    .gte("end_date", date)
-    .limit(1);
+    .gte("end_date", date);
+
+  if (type) query = query.eq("type", type);
+
+  const { data, error } = await query.limit(1);
 
   if (error) throw error;
   return (data?.length ?? 0) > 0;
@@ -105,7 +111,7 @@ export async function decide(
     throw new RequestAlreadyDecidedError("Request has already been decided");
   }
 
-  if (decision === "approved") {
+  if (decision === "approved" && existing.type !== "late_arrival") {
     const days = daysBetweenInclusive(existing.start_date, existing.end_date);
     await employeeRepository.decrementBalance(existing.employee_id, existing.type, days);
   }

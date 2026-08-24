@@ -1,6 +1,6 @@
 export type EmployeeRole = "employee" | "admin" | "director";
 export type ClockEventType = "clock_in" | "clock_out";
-export type TimeOffType = "personal" | "sick";
+export type TimeOffType = "personal" | "sick" | "late_arrival";
 export type RequestStatus = "pending" | "approved" | "denied";
 
 export interface EmployeeRow {
@@ -17,7 +17,9 @@ export interface EmployeeRow {
   late_clock_in_count: number;
   late_alert_threshold_reached: number;
   no_show_count: number;
+  missed_clock_out_count: number;
   exempt_from_attendance: boolean;
+  is_lead_director: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +53,7 @@ export interface TimeOffRequestRow {
   start_date: string;
   end_date: string;
   notes: string | null;
+  arrival_time: string | null; // "HH:mm:ss" — only set for late_arrival requests
   status: RequestStatus;
   decided_by: string | null;
   decided_at: string | null;
@@ -72,6 +75,15 @@ export interface CalendarExceptionRow {
 }
 
 export interface NoShowFlagRow {
+  id: string;
+  employee_id: string;
+  date: string;
+  dismissed_at: string | null;
+  dismissed_by: string | null;
+  created_at: string;
+}
+
+export interface MissedClockOutFlagRow {
   id: string;
   employee_id: string;
   date: string;
