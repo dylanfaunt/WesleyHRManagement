@@ -85,11 +85,14 @@ export async function POST(request: NextRequest) {
     url: "/admin/requests",
   });
 
-  if (created.type !== "late_arrival" && employee?.role === "director") {
+  if (
+    created.type !== "late_arrival" &&
+    (employee?.role === "director" || employee?.role === "admin")
+  ) {
     await notifyLeadDirectors(
       {
         title: "Director time-off request",
-        body: `${employee?.full_name ?? "A director"} requested ${TYPE_LABEL[created.type]} (${dateRange})`,
+        body: `${employee?.full_name ?? "A director or admin"} requested ${TYPE_LABEL[created.type]} (${dateRange})`,
         url: "/director",
       },
       session.employeeId

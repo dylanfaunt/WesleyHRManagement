@@ -35,9 +35,10 @@ export async function POST(
 
   // Late-arrival decisions: admins, or directors flagged as a Lead Director
   // (org-wide, not just their own ministry area). Personal/sick decisions:
-  // admins, or a Lead Director deciding for another director (lead or not) —
-  // everything else (e.g. a Lead Director deciding for a non-director) stays
-  // admin only. A Lead Director can never decide their own request.
+  // admins, or a Lead Director deciding for another director or admin (lead
+  // or not) — everything else (e.g. a Lead Director deciding for a non-
+  // director/admin) stays admin only. A Lead Director can never decide their
+  // own request.
   let authorized = session.role === "admin";
   if (!authorized && session.role === "director" && target.employee_id !== session.employeeId) {
     const decider = await employeeRepository.findById(session.employeeId);
@@ -46,7 +47,7 @@ export async function POST(
         authorized = true;
       } else {
         const requester = await employeeRepository.findById(target.employee_id);
-        authorized = requester?.role === "director";
+        authorized = requester?.role === "director" || requester?.role === "admin";
       }
     }
   }
