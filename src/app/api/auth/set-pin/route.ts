@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
   }
 
   const pinHash = await hashPin(pin);
-  const applied = await employeeRepository.setInitialPinHash(employee_id, pinHash);
+  const applied = await employeeRepository.setInitialPinHash(employee_id, pinHash, pin);
   if (!applied) {
     return NextResponse.json(
       { error: "PIN already set up for this employee" },

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MinistryAreaCheckboxes } from "@/components/admin/MinistryAreaCheckboxes";
 import type { EmployeeRole, EmployeeRow, MinistryAreaRow } from "@/lib/types";
 
-type AdminEmployee = Omit<EmployeeRow, "pin_hash"> & { ministry_area_ids: string[] };
+type AdminEmployee = Omit<EmployeeRow, "pin_hash" | "pin"> & { ministry_area_ids: string[] };
 
 export interface EmployeeInfoUpdate {
   full_name: string;

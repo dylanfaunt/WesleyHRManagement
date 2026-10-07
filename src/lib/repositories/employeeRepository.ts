@@ -46,6 +46,7 @@ export async function createWithPin(input: {
   full_name: string;
   role: EmployeeRole;
   pin_hash: string;
+  pin: string;
   exempt_from_attendance?: boolean;
 }): Promise<EmployeeRow> {
   const { data, error } = await getSupabaseClient()
@@ -59,7 +60,7 @@ export async function createWithPin(input: {
 }
 
 export async function createManyWithPins(
-  entries: { full_name: string; pin_hash: string }[],
+  entries: { full_name: string; pin_hash: string; pin: string }[],
   role: EmployeeRole
 ): Promise<EmployeeRow[]> {
   if (entries.length === 0) return [];
@@ -76,11 +77,12 @@ export async function createManyWithPins(
 /** Sets pin_hash only if it is currently null (first-time setup). Returns false if the employee already has a PIN. */
 export async function setInitialPinHash(
   employeeId: string,
-  pinHash: string
+  pinHash: string,
+  pin: string
 ): Promise<boolean> {
   const { data, error } = await getSupabaseClient()
     .from("employees")
-    .update({ pin_hash: pinHash })
+    .update({ pin_hash: pinHash, pin })
     .eq("id", employeeId)
     .is("pin_hash", null)
     .select("id")
@@ -117,6 +119,7 @@ export async function resetPin(employeeId: string): Promise<void> {
     .from("employees")
     .update({
       pin_hash: null,
+      pin: null,
       failed_pin_attempts: 0,
       pin_locked_until: null,
     })
@@ -198,10 +201,10 @@ export async function findByIds(ids: string[]): Promise<EmployeeRow[]> {
   return data ?? [];
 }
 
-/** Admin-facing list — omits pin_hash, which must never leave the server. Excludes deactivated employees unless includeInactive is set. */
+/** Admin-facing list — omits pin_hash and pin, which must never leave the server. Excludes deactivated employees unless includeInactive is set. */
 export async function findAllForAdmin(
   options: { includeInactive?: boolean } = {}
-): Promise<Omit<EmployeeRow, "pin_hash">[]> {
+): Promise<Omit<EmployeeRow, "pin_hash" | "pin">[]> {
   let query = getSupabaseClient()
     .from("employees")
     .select(
@@ -220,7 +223,7 @@ export async function findAllForAdmin(
 
 export async function findByIdForAdmin(
   id: string
-): Promise<Omit<EmployeeRow, "pin_hash"> | null> {
+): Promise<Omit<EmployeeRow, "pin_hash" | "pin"> | null> {
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select(
@@ -320,23 +323,42 @@ export async function resetAllSickBalances(): Promise<void> {
   if (error) throw error;
 }
 
-/** Active employees who have a PIN set — the candidate pool for PIN lookup/uniqueness checks. */
-export async function findActiveWithPin(): Promise<EmployeeRow[]> {
+/** Direct kiosk lookup by plaintext PIN — the Redis-cache miss fallback. */
+export async function findActiveByPin(pin: string): Promise<EmployeeRow | null> {
   const { data, error } = await getSupabaseClient()
     .from("employees")
     .select("*")
     .eq("active", true)
-    .not("pin_hash", "is", null);
+    .eq("pin", pin)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
+/** Active employees with a kiosk PIN set — what the daily cache-warm cron loads into Redis. */
+export async function findForPinCache(): Promise<
+  Pick<EmployeeRow, "id" | "full_name" | "pin">[]
+> {
+  const { data, error } = await getSupabaseClient()
+    .from("employees")
+    .select("id, full_name, pin")
+    .eq("active", true)
+    .not("pin", "is", null);
 
   if (error) throw error;
   return data ?? [];
 }
 
 /** Admin-assigned PIN — sets it directly (creation, or "Set new PIN" on reset), clearing any lockout state. */
-export async function setPinDirectly(employeeId: string, pinHash: string): Promise<void> {
+export async function setPinDirectly(
+  employeeId: string,
+  pinHash: string,
+  pin: string
+): Promise<void> {
   const { error } = await getSupabaseClient()
     .from("employees")
-    .update({ pin_hash: pinHash, failed_pin_attempts: 0, pin_locked_until: null })
+    .update({ pin_hash: pinHash, pin, failed_pin_attempts: 0, pin_locked_until: null })
     .eq("id", employeeId);
 
   if (error) throw error;

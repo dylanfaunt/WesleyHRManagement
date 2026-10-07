@@ -7,6 +7,7 @@ export interface EmployeeRow {
   id: string;
   full_name: string;
   pin_hash: string | null;
+  pin: string | null;
   role: EmployeeRole;
   active: boolean;
   personal_balance_days: number;

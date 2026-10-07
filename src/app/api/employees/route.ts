@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
     full_name,
     role,
     pin_hash: pinHash,
+    pin,
     exempt_from_attendance,
   });
 

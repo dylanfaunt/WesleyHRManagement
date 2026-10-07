@@ -7,7 +7,7 @@ import { EmployeeInfoForm, type EmployeeInfoUpdate } from "@/components/admin/Em
 import type { ClockEventRow, ClockEventType, EmployeeRow, MinistryAreaRow } from "@/lib/types";
 import { CHURCH_TIMEZONE, type HoursResult } from "@/lib/hours/calculate";
 
-type AdminEmployee = Omit<EmployeeRow, "pin_hash"> & { ministry_area_ids: string[] };
+type AdminEmployee = Omit<EmployeeRow, "pin_hash" | "pin"> & { ministry_area_ids: string[] };
 
 interface ClockEventsData {
   employee: { id: string; full_name: string };

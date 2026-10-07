@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { EmployeeRow } from "@/lib/types";
 
-type AdminEmployee = Omit<EmployeeRow, "pin_hash">;
+type AdminEmployee = Omit<EmployeeRow, "pin_hash" | "pin">;
 
 export function EmployeeTable({ employees }: { employees: AdminEmployee[] }) {
   if (employees.length === 0) {

@@ -76,7 +76,7 @@ export async function PATCH(
     if (await isPinTaken(newPin, id)) {
       return NextResponse.json({ error: "That PIN is already in use" }, { status: 409 });
     }
-    await employeeRepository.setPinDirectly(id, await hashPin(newPin));
+    await employeeRepository.setPinDirectly(id, await hashPin(newPin), newPin);
   } else if (resetPin) {
     await employeeRepository.resetPin(id);
   }

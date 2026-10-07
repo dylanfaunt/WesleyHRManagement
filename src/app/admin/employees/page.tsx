@@ -5,7 +5,7 @@ import Link from "next/link";
 import { EmployeeTable } from "@/components/admin/EmployeeTable";
 import type { EmployeeRow } from "@/lib/types";
 
-type AdminEmployee = Omit<EmployeeRow, "pin_hash">;
+type AdminEmployee = Omit<EmployeeRow, "pin_hash" | "pin">;
 
 export default function AdminEmployeesPage() {
   const [employees, setEmployees] = useState<AdminEmployee[] | null>(null);

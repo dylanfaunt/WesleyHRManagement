@@ -55,6 +55,7 @@ export async function POST(request: NextRequest) {
     entries.map(async (entry) => ({
       full_name: entry.full_name,
       pin_hash: await hashPin(entry.pin),
+      pin: entry.pin,
     }))
   );
 

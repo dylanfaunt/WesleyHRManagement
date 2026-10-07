@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireKioskCookie } from "@/lib/kiosk";
-import { verifyPin } from "@/lib/auth/pin";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
 import * as clockEventRepository from "@/lib/repositories/clockEventRepository";
 import { checkAndRecordLateArrival } from "@/lib/attendance/lateTracking";
@@ -33,12 +32,11 @@ export async function POST(request: NextRequest) {
   const { employee_id, pin, event_type } = parsed.data;
 
   const employee = await employeeRepository.findById(employee_id);
-  if (!employee || !employee.active || !employee.pin_hash) {
+  if (!employee || !employee.active || !employee.pin) {
     return NextResponse.json({ error: "Employee not found" }, { status: 404 });
   }
 
-  const validPin = await verifyPin(pin, employee.pin_hash);
-  if (!validPin) {
+  if (employee.pin !== pin) {
     return NextResponse.json(
       { error: "invalid_pin", message: "Incorrect PIN" },
       { status: 401 }
