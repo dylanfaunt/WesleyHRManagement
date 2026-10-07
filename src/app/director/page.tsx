@@ -122,7 +122,7 @@ export default function DirectorPage() {
 
           {data.pendingDirectorRequests.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="font-medium text-brand-dark">Pending requests from directors</p>
+              <p className="font-medium text-brand-dark">Pending requests from directors/admins</p>
               <div className="flex flex-col gap-3">
                 {data.pendingDirectorRequests.map(renderPendingCard)}
               </div>

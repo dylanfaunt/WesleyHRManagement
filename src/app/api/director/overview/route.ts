@@ -95,10 +95,15 @@ export async function GET() {
       .filter((r) => r.type === "late_arrival")
       .map((r) => toNamedRequest(r, requesterNameById));
 
-    // Personal/sick requests from other directors (lead or not) — org-wide,
-    // same as late-arrival decisions, since a Lead Director can decide these too.
+    // Personal/sick requests from other directors (lead or not) or admins —
+    // org-wide, same as late-arrival decisions, since a Lead Director can
+    // decide these too.
     pendingDirectorRequests = pending
-      .filter((r) => r.type !== "late_arrival" && requesterRoleById.get(r.employee_id) === "director")
+      .filter((r) => {
+        if (r.type === "late_arrival") return false;
+        const requesterRole = requesterRoleById.get(r.employee_id);
+        return requesterRole === "director" || requesterRole === "admin";
+      })
       .map((r) => toNamedRequest(r, requesterNameById));
   }
 
