@@ -38,13 +38,16 @@ export async function GET() {
   const employeeIdSet = new Set(employees.map((e) => e.id));
   const nameById = new Map(employees.map((e) => [e.id, e.full_name]));
 
+  const now = DateTime.now().setZone(CHURCH_TIMEZONE);
+  const todayISODate = now.toISODate() as string;
+
   const allApproved = await timeOffRequestRepository.findAll("approved");
   const approvedRequests = allApproved
-    .filter((r) => employeeIdSet.has(r.employee_id))
+    .filter((r) => employeeIdSet.has(r.employee_id) && r.end_date >= todayISODate)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))
     .slice(0, 50)
     .map((r) => ({ ...r, employee_name: nameById.get(r.employee_id) ?? "Unknown" }));
 
-  const now = DateTime.now().setZone(CHURCH_TIMEZONE);
   const to = now.startOf("day");
   const from = to.minus({ days: DEFAULT_RANGE_DAYS - 1 });
   const paddedFrom = from.minus({ days: 1 }).startOf("day");
