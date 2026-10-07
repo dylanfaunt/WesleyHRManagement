@@ -12,6 +12,18 @@ export async function notifyAdmins(payload: PushPayload): Promise<void> {
   await sendToSubscriptions(subscriptions, payload);
 }
 
+export async function notifyLeadDirectors(
+  payload: PushPayload,
+  excludeEmployeeId?: string
+): Promise<void> {
+  const leadDirectors = await employeeRepository.findLeadDirectors();
+  const recipientIds = leadDirectors
+    .map((d) => d.id)
+    .filter((id) => id !== excludeEmployeeId);
+  const subscriptions = await pushSubscriptionRepository.findForEmployeeIds(recipientIds);
+  await sendToSubscriptions(subscriptions, payload);
+}
+
 export async function notifyEmployee(employeeId: string, payload: PushPayload): Promise<void> {
   const subscriptions = await pushSubscriptionRepository.findForEmployee(employeeId);
   await sendToSubscriptions(subscriptions, payload);

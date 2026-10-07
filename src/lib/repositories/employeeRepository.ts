@@ -412,3 +412,15 @@ export async function findAdmins(): Promise<EmployeeRow[]> {
   if (error) throw error;
   return data ?? [];
 }
+
+export async function findLeadDirectors(): Promise<EmployeeRow[]> {
+  const { data, error } = await getSupabaseClient()
+    .from("employees")
+    .select("*")
+    .eq("role", "director")
+    .eq("is_lead_director", true)
+    .eq("active", true);
+
+  if (error) throw error;
+  return data ?? [];
+}

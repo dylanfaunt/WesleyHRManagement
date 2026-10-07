@@ -83,14 +83,23 @@ export async function GET() {
     });
 
   let pendingLateArrivalRequests: ReturnType<typeof toNamedRequest>[] = [];
+  let pendingDirectorRequests: ReturnType<typeof toNamedRequest>[] = [];
   if (isLeadDirector) {
-    const pending = (await timeOffRequestRepository.findAll("pending")).filter(
-      (r) => r.type === "late_arrival"
-    );
+    const pending = await timeOffRequestRepository.findAll("pending");
     const requesterIds = [...new Set(pending.map((r) => r.employee_id))];
     const requesters = await employeeRepository.findByIds(requesterIds);
     const requesterNameById = new Map(requesters.map((e) => [e.id, e.full_name]));
-    pendingLateArrivalRequests = pending.map((r) => toNamedRequest(r, requesterNameById));
+    const requesterRoleById = new Map(requesters.map((e) => [e.id, e.role]));
+
+    pendingLateArrivalRequests = pending
+      .filter((r) => r.type === "late_arrival")
+      .map((r) => toNamedRequest(r, requesterNameById));
+
+    // Personal/sick requests from other directors (lead or not) — org-wide,
+    // same as late-arrival decisions, since a Lead Director can decide these too.
+    pendingDirectorRequests = pending
+      .filter((r) => r.type !== "late_arrival" && requesterRoleById.get(r.employee_id) === "director")
+      .map((r) => toNamedRequest(r, requesterNameById));
   }
 
   return NextResponse.json({
@@ -98,6 +107,7 @@ export async function GET() {
     isLeadDirector,
     approvedRequests,
     pendingLateArrivalRequests,
+    pendingDirectorRequests,
     teamStatus,
   });
 }

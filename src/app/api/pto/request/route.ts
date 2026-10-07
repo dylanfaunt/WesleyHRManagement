@@ -4,7 +4,7 @@ import { DateTime } from "luxon";
 import { requireSession } from "@/lib/auth/guard";
 import * as timeOffRequestRepository from "@/lib/repositories/timeOffRequestRepository";
 import * as employeeRepository from "@/lib/repositories/employeeRepository";
-import { notifyAdmins } from "@/lib/push/notify";
+import { notifyAdmins, notifyLeadDirectors } from "@/lib/push/notify";
 import { CHURCH_TIMEZONE } from "@/lib/hours/calculate";
 
 const TYPE_LABEL = {
@@ -84,6 +84,17 @@ export async function POST(request: NextRequest) {
     body: `${employee?.full_name ?? "An employee"} requested ${TYPE_LABEL[created.type]} (${dateRange})`,
     url: "/admin/requests",
   });
+
+  if (created.type !== "late_arrival" && employee?.role === "director") {
+    await notifyLeadDirectors(
+      {
+        title: "Director time-off request",
+        body: `${employee?.full_name ?? "A director"} requested ${TYPE_LABEL[created.type]} (${dateRange})`,
+        url: "/director",
+      },
+      session.employeeId
+    );
+  }
 
   return NextResponse.json({ request: created }, { status: 201 });
 }
